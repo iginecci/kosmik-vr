@@ -7,16 +7,25 @@ import * as THREE from 'three';
 import vertexShader from '../shaders/stereoRay.vert.glsl?raw';
 import header from './common.glsl?raw';
 import footer from './main.glsl?raw';
+import geode from './geode.glsl?raw';
 import gyroid from './gyroid.glsl?raw';
 
 interface EffectDef {
   body: string;
   /** Paramètres réglables depuis la partition, avec leur valeur par défaut. `fold` → uniforme `uFold`. */
   params: Record<string, number>;
+  /**
+   * Portée de la brume de transition, relative au gyroïde (1, par défaut). Un
+   * tableau dont les premières surfaces sont deux fois plus loin prend 2 : il
+   * émerge alors de la brume aussi progressivement qu'un tableau proche.
+   */
+  mistReach?: number;
 }
 
 export const EFFECTS = {
   gyroid: { body: gyroid, params: { fold: 6, hue: 0 } },
+  // Premières parois à ~3,5 m, contre ~1,5 m pour le gyroïde.
+  geode: { body: geode, params: { hue: 0, twist: 0.35 }, mistReach: 2 },
 } satisfies Record<string, EffectDef>;
 
 export type EffectId = keyof typeof EFFECTS;
@@ -68,6 +77,7 @@ export function createEffect(
   const mesh = new THREE.Mesh(
     fullscreen,
     new THREE.ShaderMaterial({
+      defines: { MIST_REACH: (def.mistReach ?? 1).toFixed(3) },
       vertexShader,
       fragmentShader: `${header}\n${def.body}\n${footer}`,
       uniforms,

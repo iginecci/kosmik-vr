@@ -28,10 +28,17 @@ vec3 background(vec3 rd) {
   return mix(vec3(0.01, 0.0, 0.03), vec3(0.05, 0.01, 0.08), 0.5 + 0.5 * rd.y);
 }
 
+// Portée de la brume, propre à chaque effet (`mistReach` dans src/effects/index.ts) :
+// plus les premières surfaces d'un tableau sont loin, plus la brume s'étire, pour
+// qu'il émerge et se dissolve aussi progressivement qu'un tableau proche.
+#ifndef MIST_REACH
+#define MIST_REACH 1.0
+#endif
+
 // Densité de la brume de transition : nulle quand le tableau est net.
 float mistDensity() {
   float a = 1.0 - uPresence;
-  return 1.5 * a * a / (uPresence + 0.02);
+  return 1.5 * a * a / ((uPresence + 0.02) * MIST_REACH);
 }
 
 // Distance au-delà de laquelle la brume a tout effacé : inutile de marcher plus

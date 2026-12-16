@@ -26,11 +26,11 @@ export interface Section extends SectionDef {
   end: number;
 }
 
-// PROVISOIRE : trois variations du même effet, pour éprouver l'horloge, les
-// sauts et les transitions. À remplacer par les vrais tableaux.
+// EN CHANTIER (étape 4) : « trame » porte désormais la géode ; « rosace » reste
+// une variation provisoire du gyroïde, à remplacer par un vrai tableau.
 const DEFS: SectionDef[] = [
   { id: 'ouverture', duration: 40, effect: 'gyroid', music: 'ouverture', mist: 12, params: { fold: 6, hue: 0.0 } },
-  { id: 'trame', duration: 40, effect: 'gyroid', music: 'trame', mist: 10, params: { fold: 3, hue: 0.33, speed: 1.4 } },
+  { id: 'trame', duration: 40, effect: 'geode', music: 'trame', mist: 10, params: { twist: 0.35, hue: 0.0 } },
   { id: 'rosace', duration: 40, effect: 'gyroid', music: 'rosace', mist: 10, params: { fold: 9, hue: 0.62, speed: 0.7 } },
 ];
 

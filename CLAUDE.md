@@ -69,7 +69,10 @@ chiffres de performance viennent du Chrome de l'utilisateur.
 - `src/effects/` : un effet = un fichier GLSL qui définit
   `vec4 effect(vec3 ro, vec3 rd)` (couleur, distance). `common.glsl` fournit les
   uniformes, le fond et la brume ; `main.glsl` applique la brume et la sortie.
-  Enregistrer l'effet dans `src/effects/index.ts`.
+  Enregistrer l'effet dans `src/effects/index.ts`. Un effet dont les premières
+  surfaces sont loin y déclare `mistReach` (2 = deux fois plus loin que le
+  gyroïde) : sinon il émerge de la brume trop brusquement.
+  Effets : `gyroid` (treillis organique), `geode` (fractal de cristal, KIFS).
 - `src/reactive.ts` : pont son → image. Trois signaux 0–1 (`uBass`, `uEnergy`,
   `uShimmer`), calculés d'avance à partir des notes (pas d'analyse du son),
   lissés, à vitesse de variation plafonnée (`CAPS`). Dans un effet, ils font
