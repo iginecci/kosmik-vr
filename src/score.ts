@@ -5,6 +5,7 @@
 // de double coût pendant un fondu) et la luminosité ne varie jamais vite.
 
 import type { EffectId } from './effects';
+import type { MusicId } from './music/sections';
 
 export interface SectionDef {
   id: string;
@@ -15,8 +16,8 @@ export interface SectionDef {
   params?: Record<string, number>;
   /** Durée totale de la transition par la brume à l'ENTRÉE de ce tableau, en secondes. */
   mist: number;
-  /** Section musicale associée (étape 2 du plan). */
-  music?: string;
+  /** Section musicale jouée pendant ce tableau (src/music/sections/). */
+  music: MusicId;
 }
 
 export interface Section extends SectionDef {
@@ -28,9 +29,9 @@ export interface Section extends SectionDef {
 // PROVISOIRE : trois variations du même effet, pour éprouver l'horloge, les
 // sauts et les transitions. À remplacer par les vrais tableaux.
 const DEFS: SectionDef[] = [
-  { id: 'ouverture', duration: 40, effect: 'gyroid', mist: 12, params: { fold: 6, hue: 0.0 } },
-  { id: 'trame', duration: 40, effect: 'gyroid', mist: 10, params: { fold: 3, hue: 0.33, speed: 1.4 } },
-  { id: 'rosace', duration: 40, effect: 'gyroid', mist: 10, params: { fold: 9, hue: 0.62, speed: 0.7 } },
+  { id: 'ouverture', duration: 40, effect: 'gyroid', music: 'ouverture', mist: 12, params: { fold: 6, hue: 0.0 } },
+  { id: 'trame', duration: 40, effect: 'gyroid', music: 'trame', mist: 10, params: { fold: 3, hue: 0.33, speed: 1.4 } },
+  { id: 'rosace', duration: 40, effect: 'gyroid', music: 'rosace', mist: 10, params: { fold: 9, hue: 0.62, speed: 0.7 } },
 ];
 
 /** Durée de la dissolution finale dans la brume, en secondes. */

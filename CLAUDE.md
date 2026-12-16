@@ -50,6 +50,9 @@ préfixer avec
 | `?view=sbs` / `cross` / `anaglyph` | Contrôler la stéréo |
 | `?emulate` | Casque simulé (IWER) : vrai chemin WebXR |
 | `?bench` | Rendu à la résolution du Steam Frame + temps GPU |
+| `?studio` | Studio musical : transport, boucle, muet/solo, vumètre, carte des sources, rendu mesuré |
+| `?studio&image=0` | Studio sans image (léger, idéal dans l'aperçu intégré) |
+| `?studio&image=0&measure=trame` | Mesure un tableau dès le chargement (`measure=all` : toute la pièce) |
 
 Clavier (hors VR) : Espace = pause, ←/→ = ±5 s, Début = retour à 0.
 
@@ -68,8 +71,29 @@ chiffres de performance viennent du Chrome de l'utilisateur.
   uniformes, le fond et la brume ; `main.glsl` applique la brume et la sortie.
   Enregistrer l'effet dans `src/effects/index.ts`.
 - `src/main.ts` : scène, modes d'aperçu, boucle.
-- `src/audio.ts` : nappe provisoire, à remplacer par le moteur musical.
+- `src/music/` : le moteur musical, qui tourne aussi hors ligne
+  (`BaseAudioContext`).
+  - `engine.ts` : ordonnanceur à anticipation (1 s), voix, bus, réverbération
+    et écho (`bus.ts`), spatialisation. Il suit l'horloge par `TimeMap` : sauts,
+    pauses et entrée en VR éteignent tout en 0,4 s, puis les notes en cours
+    reprennent et la sortie générale remonte en 2 s.
+  - `instruments.ts` : `drone`, `pad`, `bell`, `sub`, `air`, en synthèse pure.
+  - `types.ts` : le format d'une section. `sections/*.ts` : une section par
+    fichier, enregistrée dans `sections/index.ts` et reliée à un tableau par le
+    champ `music` de `src/score.ts` (obligatoire).
+  - `space.ts` : les sources spatiales (10 au plus) et leurs trajectoires.
+  - `timeline.ts` : toutes les notes de la pièce, validées et triées.
+  - `measure.ts` : le rendu mesuré. `studio.ts` : le studio (`?studio`).
 - `src/perf.ts`, `src/emulator.ts` : mesure GPU, qualité auto, casque simulé.
+
+**Spatialisation.** Les sources sont encodées en ambisonie d'ordre 1, puis
+décodées sur 8 haut-parleurs virtuels fixes (sommets d'un cube), chacun rendu
+par un `PannerNode` HRTF immobile. La rotation de la tête ne change que les
+gains du décodeur. Le son suit la rotation de la tête, pas sa translation.
+
+**Composer.** L'agent `compositeur` (`.claude/agents/compositeur.md`) écrit les
+sections, lance le rendu mesuré et rapporte les chiffres (crête, LUFS, montée,
+spectre, clics possibles). Seuils dans `LIMITS` (`src/music/measure.ts`).
 
 ## Pièges connus
 
@@ -80,10 +104,20 @@ chiffres de performance viennent du Chrome de l'utilisateur.
 - Messages de commit accentués : les écrire dans un fichier puis `git commit -F`.
 - GLSL ES : `half` est un mot réservé.
 - GitHub Pages ne se déploie pas tant que le dépôt est privé (voir le README).
+- Web Audio, Chrome : un `PannerNode` HRTF dont la direction change (source
+  qui bouge ou tête qui tourne) crépite, environ 35 dB sous le signal, quelle
+  que soit la méthode d'automatisation. D'où l'ambisonie sur haut-parleurs
+  fixes : ne jamais déplacer un panoramique HRTF.
+- Deux oscillateurs de même niveau légèrement désaccordés battent et
+  s'annulent : pulsation de volume. Les voix d'unisson ont des poids inégaux
+  (`UNISON`, `instruments.ts`).
+- Le son ne démarre qu'après un clic ou une touche (politique des navigateurs).
+- `preview_start` peut annoncer le port 5174 : Vite reste sur 5173.
 
 ## Organisation
 
 Une session par étape ou par tableau. Plan en cours :
 `C:\Users\Laurent\.claude\plans\un-audit-de-cette-generic-cake-of-2e1d27c8-9bb4-48c4-98d5-3988875df545.md`.
-Agents de revue dans `.claude/agents/` : `revue-confort`, `revue-shader`, à
-lancer sur chaque nouvel effet ou transition.
+Agents dans `.claude/agents/` : `revue-confort`, `revue-shader`, à lancer sur
+chaque nouvel effet ou transition ; `compositeur`, pour chaque section
+musicale.

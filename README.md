@@ -1,8 +1,8 @@
 # Kosmik — démo VR contemplative
 
-Expérience WebXR purement visuelle : un treillis organique raymarché, replié en
-mandala autour du spectateur, avec une nappe sonore spatialisée. Pas de
-gameplay, aucun déplacement forcé.
+Expérience WebXR contemplative : un treillis organique raymarché, replié en
+mandala autour du spectateur, sur une musique composée en code (Web Audio) et
+spatialisée. Pas de gameplay, aucun déplacement forcé.
 
 Stack : Three.js + TypeScript + shaders GLSL, servie par Vite. Testée pour le
 Steam Frame en streaming PC VR (SteamVR), fonctionne avec tout casque OpenXR.
@@ -65,6 +65,26 @@ Le bench fait un tour complet en ~20 s et affiche le pire temps GPU. Il mesure
 le GPU de la machine qui l'exécute : relancer le bench sur le PC de l'ami pour
 un chiffre qui compte.
 
+## Studio musical
+
+`?studio` ajoute un panneau d'écoute à la vue (se combine avec `t`, `view`…) ;
+`?studio&image=0` l'affiche seul, sans rendu 3D. Le son démarre au premier clic.
+
+- Transport : retour au début, ±5 s, lecture/pause, frise des tableaux
+  cliquable, **Boucle** sur le tableau en cours.
+- **M**/**S** : muet et solo par couche (bourdon, nappe, cloches…).
+- Vumètre gauche/droite (crête et efficace, en dBFS).
+- Carte des sources sonores vue de dessus, avec la direction du regard.
+  Glisser la vue pour tourner la tête : avec des écouteurs, le son doit
+  rester accroché au monde.
+- **Rendu mesuré** : rend un tableau hors ligne (même moteur, mêmes notes),
+  puis affiche la crête, le volume (LUFS), la montée la plus rapide, la
+  répartition grave/médium/aigu, les clics possibles, un spectrogramme et la
+  courbe de volume. `&measure=trame` ou `&measure=all` lance la mesure au
+  chargement.
+
+Les chiffres guident ; c'est l'écoute qui décide.
+
 ## Développer
 
 Prérequis : Node.js LTS.
@@ -92,7 +112,10 @@ npm run build   # vérification des types + build dans dist/
 - `src/shaders/stereoRay.vert.glsl` : reconstruit origine et direction des rayons
   à partir des matrices de projection et de vue **de chaque œil** (vraie stéréo).
 - `src/main.ts` : scène, modes d'aperçu, boucle de rendu.
-- `src/audio.ts` : nappe sonore spatialisée (HRTF), sources qui tournent lentement.
+- `src/music/` : le moteur musical. Instruments en synthèse pure, ordonnanceur
+  calé sur l'horloge, réverbération et écho, spatialisation (ambisonie d'ordre 1
+  décodée sur 8 haut-parleurs virtuels HRTF), studio et rendu mesuré. Une
+  section musicale par fichier dans `src/music/sections/`.
 - `src/perf.ts` : chrono GPU et qualité automatique.
 - `src/emulator.ts` : casque simulé.
 
@@ -102,3 +125,6 @@ npm run build   # vérification des types + build dans dist/
   tête à l'entrée en VR, puis ne bouge plus. Un anneau au sol sert de repère.
 - Pas de clignotement : les couleurs tournent sur ~50 s, le motif dérive à
   quelques centimètres par seconde.
+- Son : attaques en rampe. À chaque saut, pause ou entrée en VR, le son
+  s'éteint en 0,4 s puis remonte en 2 s. Écrêteur doux en sortie, sources
+  toujours à plus de 1,3 m de la tête.

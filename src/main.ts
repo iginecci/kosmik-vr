@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { AnaglyphEffect } from 'three/addons/effects/AnaglyphEffect.js';
-import { createSoundscape } from './audio';
-import { Clock } from './clock';
+import { bindKeys, Clock } from './clock';
 import { createEffect, type SharedUniforms } from './effects';
 import { maybeInstallEmulator } from './emulator';
+import { MusicEngine } from './music/engine';
+import { mountStudio } from './music/studio';
 import { AutoQuality, GpuTimer } from './perf';
 import { presenceOf, sectionAt, sections, totalDuration } from './score';
 
@@ -16,6 +17,8 @@ import { presenceOf, sectionAt, sections, totalDuration } from './score';
 //   bench   rendu à la résolution du Steam Frame + chrono GPU
 //   emulate casque simulé (IWER), même en production
 //   auto=0  désactive la qualité automatique
+//   studio  panneau d'écoute et de mesure de la musique ; studio&image=0 : sans image
+//   measure (avec studio) mesure un tableau dès le chargement : measure=trame, measure=all
 // Clavier (hors VR) : Espace = pause, ←/→ = ±5 s, Début = retour à 0.
 const query = new URLSearchParams(location.search);
 function param(name: string, fallback: number, min: number, max: number): number {
@@ -33,6 +36,8 @@ const view: 'mono' | 'sbs' | 'cross' | 'anaglyph' = bench
     ? viewParam
     : 'mono';
 const autoEnabled = query.get('auto') !== '0';
+const studio = query.has('studio');
+const imageOff = studio && query.get('image') === '0';
 
 // Steam Frame : 2160 × 2160 par œil.
 const FRAME_EYE_PX = 2160;
@@ -40,6 +45,27 @@ const FRAME_EYE_PX = 2160;
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 async function main() {
+  // --- Horloge et musique -------------------------------------------------------------
+  // Le contexte audio reste suspendu jusqu'au premier geste (règle des navigateurs).
+  const engine = new MusicEngine(new AudioContext());
+  const clock = new Clock(engine.ctx as AudioContext, startAt);
+  engine.attach(clock);
+  for (const type of ['pointerdown', 'keydown'] as const) {
+    addEventListener(type, () => engine.start(), { capture: true });
+  }
+
+  if (imageOff) {
+    // Studio seul : pas de rendu, la tête reste au centre, face à l'avant.
+    const panel = mountStudio(clock, engine);
+    bindKeys(clock);
+    const loop = () => {
+      panel.update(clock.tick());
+      requestAnimationFrame(loop);
+    };
+    loop();
+    return;
+  }
+
   const emulated = await maybeInstallEmulator(query.has('emulate'));
 
   // --- Rendu ----------------------------------------------------------------------
@@ -109,21 +135,20 @@ async function main() {
   // compilation en pleine transition ferait sauter des images dans le casque.
   await renderer.compileAsync(scene, camera);
 
-  // --- Horloge et son -----------------------------------------------------------------
-  const clock = new Clock(THREE.AudioContext.getContext() as AudioContext, startAt);
-  const sound = createSoundscape(camera, scene);
-  addEventListener('pointerdown', () => sound.start(), { capture: true });
-
   // À l'entrée en VR, la pièce repart du début et l'effet est centré une fois sur
   // la tête (assis ou debout), puis ne bouge plus : le spectateur reste le repère fixe.
+  // Les sources sonores sont placées par rapport au même centre.
   let centerPending = false;
   renderer.xr.addEventListener('sessionstart', () => {
-    sound.start();
+    engine.start();
     clock.seek(startAt);
     clock.play();
     centerPending = true;
   });
   renderer.xr.addEventListener('sessionend', resize);
+
+  const panel = studio ? mountStudio(clock, engine) : null;
+  const headQuat = new THREE.Quaternion();
 
   // --- Vue bureau : souris pour la tête, clavier pour le temps ----------------------
   let dragging = false;
@@ -134,15 +159,7 @@ async function main() {
     camera.rotation.y -= e.movementX * 0.003;
     camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - e.movementY * 0.003, -1.5, 1.5);
   });
-  addEventListener('keydown', (e) => {
-    if (renderer.xr.isPresenting && !emulated) return;
-    if (e.code === 'Space') clock.playing ? clock.pause() : clock.play();
-    else if (e.code === 'ArrowRight') clock.seek(clock.time + 5);
-    else if (e.code === 'ArrowLeft') clock.seek(clock.time - 5);
-    else if (e.code === 'Home') clock.seek(0);
-    else return;
-    e.preventDefault();
-  });
+  bindKeys(clock, () => !renderer.xr.isPresenting || emulated);
 
   // --- Performance ------------------------------------------------------------------
   const timer = new GpuTimer(renderer.getContext() as WebGL2RenderingContext);
@@ -187,6 +204,7 @@ async function main() {
       lines.push(`rendu : 2 × ${eye}² px (scale ${xrScale})`);
     }
     lines.push(`itérations : ${shared.uSteps.value} / ${maxSteps}`);
+    lines.push(engine.running ? `son : ${engine.voices} voix` : 'son : cliquer pour démarrer');
     if (!timer.available && !bench) {
       lines.push('chrono GPU indisponible ici (le mode bench mesure quand même)');
     } else if (s.length) {
@@ -213,15 +231,21 @@ async function main() {
     lastFrame = frameMs;
     const t = clock.tick();
 
-    if (centerPending && frame) {
-      const space = renderer.xr.getReferenceSpace();
-      const pose = space && frame.getViewerPose(space);
-      if (pose) {
-        const p = pose.transform.position;
+    // Orientation de la tête, pour le son : celle du casque en VR, sinon celle de la caméra.
+    const space = frame && renderer.xr.getReferenceSpace();
+    const pose = space ? frame.getViewerPose(space) : null;
+    if (pose) {
+      const { position: p, orientation: o } = pose.transform;
+      headQuat.set(o.x, o.y, o.z, o.w);
+      if (centerPending) {
         shared.uCenter.value.set(p.x, p.y, p.z);
         centerPending = false;
       }
+    } else {
+      camera.updateMatrixWorld();
+      camera.getWorldQuaternion(headQuat);
     }
+    engine.setHead(headQuat);
 
     // Budget : fréquence réelle du casque si connue, sinon 90 Hz.
     const session = renderer.xr.getSession();
@@ -242,7 +266,8 @@ async function main() {
     if (bench && !dragging) camera.rotation.y += dt * 0.31;
 
     for (const { section, fx } of tableaux) fx.update(t, presenceOf(section, t));
-    sound.update(t);
+    engine.tick();
+    panel?.update(t);
 
     if (syncBench) timer.beginSync();
     else timer.begin();
