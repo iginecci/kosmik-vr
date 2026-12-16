@@ -20,11 +20,18 @@ se vérifie sans casque.
    (`uSteps`, qualité automatique dans `src/perf.ts`), brume qui raccourcit la
    distance de marche. Un seul effet raymarché rendu à la fois.
 3. **Confort.** Le spectateur **voyage** dans chaque tableau (choix de
-   l'utilisateur) et reste libre de bouger la tête : champ `travel` de
-   `src/score.ts`, appliqué aux rayons par `uTravel`. Le voyage suit
-   `TRAVEL_LIMITS` : vitesse constante ≤ 0,8 m/s, mise en route et arrêt en
-   10 s, jamais de rotation imposée (pas de virage, pas de roulis), l'anneau au
-   sol voyage avec lui comme repère. `?still` le supprime (mode confort). Bulle
+   l'utilisateur) et reste libre de bouger la tête : champs `travel` (voyage
+   droit, éventuellement en hélice : `spiral`) ou `route` (parcours en ligne
+   brisée aux coins arrondis sans à-coup) de `src/score.ts`, appliqués aux
+   rayons par `uTravel`. Le voyage suit `TRAVEL_LIMITS`, vérifiées au
+   chargement sur la trajectoire réelle : vitesse ≤ 0,8 m/s, mise en route et
+   arrêt en 10 s ; voyage droit ou hélice : accélération ≤ 0,12 m/s², virage
+   apparent ≤ 3 °/s (la direction du déplacement ne tourne pas plus vite) ;
+   parcours : 0,25 m/s² et 20 °/s, plafonds relevés à la demande de
+   l'utilisateur pour les virages vifs de l'archipel (« plus vif ») : ne pas
+   les relever davantage sans son accord. Jamais de
+   rotation de la vue (pas de lacet, pas de roulis) ; l'anneau au sol voyage
+   avec le spectateur comme repère. `?still` le supprime (mode confort). Bulle
    vide d'au moins 1,3 m autour du spectateur (`viewer()` dans
    `common.glsl`, pas `uCenter`). Pas de clignotement : aucune variation
    rapide de la luminosité globale, y compris via la réaction au son.
@@ -43,7 +50,12 @@ juge à l'écoute, au studio.
 npm run dev        # http://localhost:5173, rechargement à chaud
 npm run build      # vérification des types + build
 npm run typecheck
+npm run check:clearance   # dégagement des voyages dans la géode (copie JS du champ)
 ```
+
+`check:clearance` est à relancer après tout changement de parcours, de durée
+ou de paramètres d'un tableau qui utilise la géode, ou de son champ
+(`tools/clearance.ts` en tient une copie à mettre à jour avec le shader).
 
 Node, Git et gh sont installés mais absents du PATH des shells déjà ouverts :
 préfixer avec
@@ -80,7 +92,13 @@ chiffres de performance viennent du Chrome de l'utilisateur.
   Enregistrer l'effet dans `src/effects/index.ts`. Un effet dont les premières
   surfaces sont loin y déclare `mistReach` (2 = deux fois plus loin que le
   gyroïde) : sinon il émerge de la brume trop brusquement.
-  Effets : `gyroid` (treillis organique), `geode` (fractal de cristal, KIFS).
+  Un effet borné ou percé de couloirs aligne ses espaces libres sur le trajet
+  grâce à `uTravelAnchor` (ancre du voyage : origine d'un parcours, arrivée
+  d'un voyage droit) et `uTravelFrame` (repère du voyage) : la bulle ne doit
+  jamais découper la matière.
+  Effets : `gyroid` (treillis organique), `geode` (archipel de cubes de
+  cristal KIFS séparés par du vide ; le parcours de « trame » y plonge trois
+  fois, de centre de cube en centre de cube, le long des tunnels).
 - `src/reactive.ts` : pont son → image. Trois signaux 0–1 (`uBass`, `uEnergy`,
   `uShimmer`), calculés d'avance à partir des notes (pas d'analyse du son),
   lissés, à vitesse de variation plafonnée (`CAPS`). Dans un effet, ils font

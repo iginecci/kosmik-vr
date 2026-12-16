@@ -1,4 +1,4 @@
-// Géode fractale : une cathédrale de cristal autour du spectateur.
+// Géode fractale : un archipel de cathédrales de cristal, qu'on traverse.
 //
 // Fractal kaléidoscopique (KIFS) de la famille de l'éponge de Menger. À chaque
 // niveau, l'espace est replié dans un domaine fondamental du cube (48 copies
@@ -8,8 +8,15 @@
 // déplace jamais d'un bloc, car chaque copie miroir bouge en sens inverse de sa
 // voisine.
 //
-// La diagonale du cube est verticale : sous les pieds et au-dessus de la tête,
-// un sommet de cristal (une coupe), jamais l'ouverture d'un tunnel sur le vide.
+// Le cube de 20 m est répété en miroir dans les trois directions, un tous les
+// uCell mètres : un archipel sans fin, séparé par du vide. Chaque cube est percé
+// de tunnels de 6,7 m qui se croisent en son centre ; on y plonge par l'ouverture
+// d'une face et on en ressort par une autre. Les axes des cubes sont ceux du
+// parcours (uTravelFrame) et un centre de cube est à son origine (uTravelAnchor) :
+// le parcours de src/score.ts va de centre en centre, le long des tunnels.
+// Un tunnel garde ≥ 2,9 m libres autour de son axe, torsion comprise ; virages
+// compris, le parcours de « trame » reste à ≥ 2,16 m de toute matière (bulle :
+// 1,3 m). La torsion ne fait jamais déborder le cristal jusqu'au milieu du vide.
 //
 // Replis et tri sont des isométries par morceaux, la torsion une rotation ; seul
 // l'agrandissement change les distances, et la division finale le compense. Le
@@ -19,27 +26,30 @@
 
 uniform float uHue;   // décalage de teinte dans la gamme froide
 uniform float uTwist; // torsion entre deux niveaux, en radians : 0 = éponge droite, ~0,4 = éclats
+uniform float uCell;  // période de l'archipel, en mètres (2 × SIZE = cubes jointifs, sans vide)
 
-const float CLEAR_RADIUS = 1.3; // bulle vide autour de la tête : rien ne traverse le visage
-const float SIZE = 7.5;         // demi-largeur de la géode, en mètres ; premières parois à ~3,5 m
-const int LEVELS = 4;           // plus petits cristaux : 2 × SIZE / 3^4 ≈ 19 cm
-// Toute la géode tient dans 1,74 × SIZE ≈ 13 m autour du centre, quelle que soit
-// la torsion, plus 1,3 m si la tête s'est écartée du centre.
-const float MAX_DIST = 14.5;
-
-// Repère de la géode : la diagonale (1,1,1) du cube pointe vers le haut du monde.
-const mat3 ORIENT = mat3(
-  0.70711, -0.70711, 0.0,
-  0.57735, 0.57735, 0.57735,
-  -0.40825, -0.40825, 0.81650
-);
+const float CLEAR_RADIUS = 1.3; // bulle vide autour du spectateur : rien ne traverse le visage
+const float SIZE = 10.0;        // demi-largeur d'un cube, en mètres
+const int LEVELS = 4;           // plus petits cristaux : 2 × SIZE / 3^4 ≈ 25 cm
+// L'archipel est sans fin : on marche jusqu'ici, et tout se fond dans le fond
+// sombre à partir de 60 % de cette distance (pas de coupure visible).
+const float MAX_DIST = 28.0;
 
 const vec3 LIGHT = vec3(0.333, 0.833, 0.442); // normalisé : lumière fixe dans le monde, venue d'en haut
 const vec3 GOLD = vec3(1.0, 0.62, 0.18);
 
-// Torsion entre niveaux : identique pour tous les pixels, mais recalculée par
-// chaque pixel, une seule fois, au début d'effect().
-mat3 gTwist;
+// Identiques pour tous les pixels, mais recalculés par chaque pixel, une seule
+// fois, au début d'effect() (voir setup()).
+mat3 gTwist;  // torsion entre niveaux
+mat3 gFrame;  // colonnes : axes x, y, z du cube, en espace monde (orthonormés)
+vec3 gOrigin; // centre d'un cube (un carrefour), en espace monde
+
+// Fondu dans le fond sombre avec la distance, complet avant MAX_DIST : la mousse
+// sans fin se perd dans la nuit au lieu de s'arrêter net. Appliqué aux surfaces
+// et, pas à pas, au halo (sinon un anneau de halo cerne le fond de chaque tunnel).
+float distFade(float t) {
+  return exp(-0.045 * t) * (1.0 - smoothstep(0.6 * MAX_DIST, MAX_DIST, t));
+}
 
 mat3 rotXY(float ax, float ay) {
   float cx = cos(ax), sx = sin(ax), cy = cos(ay), sy = sin(ay);
@@ -57,7 +67,7 @@ vec3 mineral(float x) {
   return mix(c, deep, smoothstep(2.0, 3.0, k));
 }
 
-// q : coordonnées locales (1 = SIZE mètres), centrées sur la tête.
+// q : coordonnées du cube (1 = SIZE mètres), centrées sur son carrefour.
 // Renvoie la distance en unités locales ; trap (piège d'orbite) distingue les cristaux.
 float sponge(vec3 q, out vec3 trap) {
   float s = 1.0;
@@ -74,14 +84,19 @@ float sponge(vec3 q, out vec3 trap) {
     s *= 3.0;
     trap = min(trap, abs(q));
   }
-  // Les plus petits cristaux s'épaississent un peu avec les graves (≈ 1 cm) : la dentelle respire.
+  // Les plus petits cristaux s'épaississent un peu avec les graves (≈ 1,5 cm) : la dentelle respire.
   vec3 b = abs(q) - (1.0 + 0.12 * uBass);
   return (length(max(b, 0.0)) + min(max(b.x, max(b.y, b.z)), 0.0)) / s;
 }
 
 float map(vec3 p, out vec3 trap) {
-  vec3 rel = p - uCenter;
-  float d = sponge(ORIENT * rel / SIZE, trap) * SIZE;
+  vec3 q = ((p - gOrigin) * gFrame) / SIZE; // coordonnées dans le repère du cube
+  // Répétition miroir, plans de miroir au milieu du vide : continue et
+  // 1-lipschitzienne. Comme l'éponge est symétrique, le miroir est une simple
+  // répétition, et le cube voisin n'est jamais plus près que le sien.
+  float h = uCell / (2.0 * SIZE); // demi-période, en unités du cube
+  q = abs(mod(q - h, 4.0 * h) - 2.0 * h) - h;
+  float d = sponge(q, trap) * SIZE;
   return max(d, CLEAR_RADIUS - length(p - viewer()));
 }
 
@@ -94,18 +109,35 @@ float mapOnly(vec3 p) {
 // donnent la courbure (laplacien × eps) : positive près d'une arête saillante,
 // négative près d'un creux, nulle sur une facette plane. d0 = champ au point.
 vec3 calcNormal(vec3 p, float eps, float d0, out float curv) {
-  const vec2 k = vec2(1.0, -1.0);
-  float a = mapOnly(p + k.xyy * eps);
-  float b = mapOnly(p + k.yyx * eps);
-  float c = mapOnly(p + k.yxy * eps);
-  float d = mapOnly(p + k.xxx * eps);
-  curv = (a + b + c + d - 4.0 * d0) / eps;
-  return normalize(k.xyy * a + k.yyx * b + k.yxy * c + k.xxx * d);
+  vec3 n = vec3(0.0);
+  float sum = 0.0;
+  // Borne liée à un uniforme : la boucle n'est pas déroulée, et le champ n'est
+  // copié qu'une fois dans le code compilé au lieu de quatre.
+  for (int i = min(uSteps, 0); i < 4; i++) {
+    // Sommets du tétraèdre : (1,−1,−1), (−1,−1,1), (−1,1,−1), (1,1,1).
+    vec3 e = 2.0 * vec3(((i + 3) >> 1) & 1, (i >> 1) & 1, i & 1) - 1.0;
+    float v = mapOnly(p + e * eps);
+    n += e * v;
+    sum += v;
+  }
+  curv = (sum - 4.0 * d0) / eps;
+  return normalize(n);
+}
+
+void setup() {
+  // Torsion qui dérive sur plusieurs minutes (périodes de 5 et 6 min). Le second
+  // angle ne passe jamais par zéro (≥ 0,4 × sa valeur maximale) : sans lui, faces
+  // et parois des tunnels deviendraient des plans exacts, qui fourmillent de loin
+  // et coûtent cher aux rayons rasants. tools/clearance.ts en tient une copie.
+  gTwist = rotXY(uTwist * (0.8 + 0.2 * sin(0.021 * uTime)), 0.5 * uTwist * (0.7 + 0.3 * cos(0.017 * uTime)));
+
+  // Les cubes sont alignés sur le repère du parcours, un centre à son origine.
+  gFrame = uTravelFrame;
+  gOrigin = uCenter + uTravelAnchor;
 }
 
 vec4 effect(vec3 ro, vec3 rd) {
-  // Torsion qui dérive sur plusieurs minutes (périodes de 5 et 6 min).
-  gTwist = rotXY(uTwist * (0.8 + 0.2 * sin(0.021 * uTime)), 0.5 * uTwist * cos(0.017 * uTime));
+  setup();
 
   float far = mistFar(MAX_DIST);
   float t = 0.0;
@@ -119,33 +151,34 @@ vec4 effect(vec3 ro, vec3 rd) {
     // doré ne dépend plus de la hauteur d'arrêt, qui diffère d'un œil à l'autre.
     if (d < 0.0005 + 0.0012 * t) { t += d; hit = true; break; }
     // Pondéré par la longueur du pas : le halo ne dépend pas du nombre d'itérations.
-    glow += 0.2 * min(d, 0.25) / (1.0 + 200.0 * d * d);
+    glow += distFade(t) * 0.2 * min(d, 0.25) / (1.0 + 200.0 * d * d);
     t += d;
     if (t > far) break;
   }
-  // Rayon à court d'itérations (rasant, ou qualité auto au plus bas) : on le
-  // traite comme touché plutôt que d'afficher un trou différent dans chaque œil.
-  if (!hit && t < far && d < 0.02 * t) hit = true;
+  // Rayon à court d'itérations (rasant, ou qualité auto au plus bas) : couvert
+  // en douceur selon sa distance restante, plutôt que de basculer d'un seuil
+  // entre surface et trou, à un endroit différent pour chaque œil.
+  float cover = hit ? 1.0 : (t < far ? 1.0 - smoothstep(0.005 * t, 0.03 * t, d) : 0.0);
 
   vec3 bg = background(rd);
   vec3 col = bg;
   float hue = uHue + 0.006 * uTime; // dérive de teinte très lente (~170 s par tour), jamais de clignotement
 
-  if (hit) {
+  if (cover > 0.0) {
     vec3 p = ro + rd * t;
-    vec3 trap;
-    float d0 = map(p, trap);
 
     // Normale et courbure se mesurent hors de la matière : à l'intérieur, la face
     // commune de deux cristaux jointifs vaut 0 au lieu d'être négative, ce qui
     // dessinerait de faux liserés. Une première normale sert à s'écarter de 2 eps
-    // (les sondes, à √3 eps, restent dehors même si elle penche de 20°).
-    // Le liseré obtenu fait ~2 à 3 eps : ~2,5 cm à 3,5 m, ~5 cm à 10 m (≥ 5 pixels).
+    // (les sondes, à √3 eps, restent dehors même si elle penche de 20°) ; sa
+    // courbure ne sert pas.
+    // Le liseré obtenu fait ~2 à 3 eps : ~2,5 cm à 3,5 m, ~5 cm à 10 m (3 à 5 pixels).
     float eps = 0.004 + 0.0012 * t;
     float curv;
-    vec3 n = calcNormal(p, eps, d0, curv);
+    vec3 n = calcNormal(p, eps, 0.0, curv);
     vec3 po = p + n * (2.0 * eps);
-    n = calcNormal(po, eps, mapOnly(po), curv);
+    vec3 trap;
+    n = calcNormal(po, eps, map(po, trap), curv);
 
     // Occlusion géométrique (deux sondes le long de la normale), identique pour les deux yeux.
     float ao = clamp(1.0 - 2.0 * ((0.15 - mapOnly(p + n * 0.15)) + 0.5 * (0.5 - mapOnly(p + n * 0.5))), 0.0, 1.0);
@@ -154,10 +187,14 @@ vec4 effect(vec3 ro, vec3 rd) {
     float fill = 0.5 - 0.5 * n.y; // rebond froid venu d'en bas
     float spec = pow(max(dot(n, normalize(LIGHT - rd)), 0.0), 80.0);
     float fres = pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
-    // Arêtes saillantes en or ; l'or s'éteint au loin, où le liseré deviendrait
-    // trop fin pour un seul échantillon par pixel et fourmillerait.
-    float edge = smoothstep(0.06, 0.35, curv) * (1.0 - smoothstep(7.0, 13.0, t));
-    float crease = smoothstep(0.15, 0.6, -curv); // creux entre deux cristaux
+    // Arêtes saillantes en or. L'or s'éteint au loin, où le liseré deviendrait
+    // trop fin pour un seul échantillon par pixel et fourmillerait. Il est atténué
+    // de moitié tout près : c'est le contraste le plus fort de l'image, et les
+    // parois proches défilent à ~20 °/s pendant le voyage.
+    float edge = smoothstep(0.06, 0.35, curv) * mix(0.5, 1.0, smoothstep(2.0, 5.0, t))
+      * (1.0 - smoothstep(7.0, 13.0, t));
+    // Creux entre deux cristaux : un liseré aussi fin que l'or, éteint au loin pour la même raison.
+    float crease = smoothstep(0.15, 0.6, -curv) * (1.0 - smoothstep(10.0, 18.0, t));
 
     // Teinte par cristal (piège d'orbite) et par facette (orientation) : un éclat de gemme.
     float tone = 0.35 * dot(trap, vec3(0.5, 0.3, 0.2)) + 0.12 * dot(n, vec3(0.6, 0.3, -0.4)) + hue;
@@ -169,12 +206,13 @@ vec4 effect(vec3 ro, vec3 rd) {
     col += GOLD * (0.9 * edge * (0.3 + 0.7 * diff) * (1.0 + 0.35 * uShimmer) + 0.08 * fres) * (0.4 + 0.6 * ao);
     // Lumière intérieure : les creux et fissures profondes luisent, un peu plus avec les graves.
     col += 0.16 * (0.8 + 0.2 * uBass) * max(1.0 - ao, 0.6 * crease) * mineral(hue + 0.45);
-    col = mix(bg, col, exp(-0.045 * t));
+    col = mix(bg, col, cover * distFade(t));
   } else {
     t = far;
   }
 
-  // Halo près des cristaux, qui suit l'intensité d'ensemble de la musique.
-  col += 0.25 * (0.6 + 0.8 * uEnergy) * glow * mineral(hue + 0.33);
+  // Halo près des cristaux, qui suit l'intensité d'ensemble de la musique (déjà
+  // fondu pas à pas ; 0,28 compense ce fondu sur les parois proches).
+  col += 0.28 * (0.6 + 0.8 * uEnergy) * glow * mineral(hue + 0.33);
   return vec4(col, t);
 }

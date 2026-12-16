@@ -5,6 +5,11 @@ uniform float uTime;     // temps de la partition, en secondes (× vitesse du ta
 uniform int uSteps;      // budget d'itérations de raymarching (qualité automatique)
 uniform vec3 uCenter;    // origine du tableau : la tête au démarrage
 uniform vec3 uTravel;    // chemin parcouru dans ce tableau depuis son début (src/score.ts)
+// Voyage prévu (fixe pendant tout le tableau, même en mode ?still) : un effet y
+// ancre son décor et aligne ses espaces libres sur le trajet (src/score.ts).
+uniform vec3 uTravelAnchor; // depuis uCenter : origine du repère d'un parcours, arrivée d'un voyage droit
+uniform mat3 uTravelFrame;  // colonnes orthonormées : repère du parcours, ou pour un voyage droit
+                            // l'axe (sens de la marche), la droite et le haut
 uniform float uPresence; // 0 = tableau dissous dans la brume, 1 = net
 
 // Le spectateur voyage : main.glsl décale déjà les rayons de uTravel, donc un

@@ -8,7 +8,7 @@ import { MusicEngine } from './music/engine';
 import { mountStudio } from './music/studio';
 import { AutoQuality, GpuTimer } from './perf';
 import { Reactive } from './reactive';
-import { presenceOf, sectionAt, sections, totalDuration, travelOf } from './score';
+import { presenceOf, sectionAt, sections, totalDuration, travelAnchorOf, travelFrame, travelOf } from './score';
 
 // --- Réglages par l'URL ---------------------------------------------------------
 //   t       instant de départ dans la partition, en secondes
@@ -125,7 +125,8 @@ async function main() {
   };
   const reactive = new Reactive();
   const tableaux = sections.map((section) => {
-    const fx = createEffect(section.effect, section.params, shared);
+    const plan = { anchor: travelAnchorOf(section), frame: travelFrame(section) };
+    const fx = createEffect(section.effect, section.params, shared, plan);
     scene.add(fx.mesh);
     return { section, fx };
   });

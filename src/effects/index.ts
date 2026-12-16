@@ -24,8 +24,9 @@ interface EffectDef {
 
 export const EFFECTS = {
   gyroid: { body: gyroid, params: { fold: 6, hue: 0 } },
-  // Premières parois à ~3,5 m, contre ~1,5 m pour le gyroïde.
-  geode: { body: geode, params: { hue: 0, twist: 0.35 }, mistReach: 2 },
+  // Archipel : on émerge de la brume dans le vide, à 5,4 m des premiers cubes,
+  // contre ~1,5 m de parois pour le gyroïde. `cell` : un cube tous les `cell` m.
+  geode: { body: geode, params: { hue: 0, twist: 0.35, cell: 30 }, mistReach: 3.5 },
 } satisfies Record<string, EffectDef>;
 
 export type EffectId = keyof typeof EFFECTS;
@@ -55,18 +56,37 @@ fullscreen.setAttribute(
 
 const uniformName = (param: string) => `u${param[0].toUpperCase()}${param.slice(1)}`;
 
+type Vec3 = readonly [number, number, number];
+
+/** Voyage prévu d'un tableau (src/score.ts : travelAnchorOf, travelFrame). */
+export interface TravelPlan {
+  anchor: Vec3;
+  frame: readonly [Vec3, Vec3, Vec3];
+}
+
+const NO_PLAN: TravelPlan = { anchor: [0, 0, 0], frame: [[0, 0, -1], [1, 0, 0], [0, 1, 0]] };
+
+/**
+ * plan : voyage prévu du tableau, transmis même en mode ?still : il place le
+ * décor, pas le spectateur.
+ */
 export function createEffect(
   id: EffectId,
   params: Record<string, number> = {},
   shared: SharedUniforms,
+  plan: TravelPlan = NO_PLAN,
 ): EffectInstance {
   const def: EffectDef = EFFECTS[id];
   const { speed = 1, ...rest } = params;
+  const [x, y, z] = plan.frame;
 
   const uniforms: Record<string, { value: unknown }> = {
     uTime: { value: 0 },
     uPresence: { value: 0 },
     uTravel: { value: new THREE.Vector3() },
+    uTravelAnchor: { value: new THREE.Vector3(...plan.anchor) },
+    // Les trois axes en colonnes (Matrix3.set prend les lignes).
+    uTravelFrame: { value: new THREE.Matrix3().set(x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]) },
     ...shared,
   };
   for (const [name, value] of Object.entries(def.params)) uniforms[uniformName(name)] = { value };

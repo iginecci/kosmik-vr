@@ -30,20 +30,35 @@ contexte).
 - Motifs très contrastés à haute fréquence spatiale qui défilent (rayures).
 
 **Mouvement**
-- Le voyage du spectateur est voulu : il passe uniquement par le champ
-  `travel` de `src/score.ts` et `travelOf()`. Vérifie qu'il respecte
-  `TRAVEL_LIMITS` (vitesse constante ≤ 0,8 m/s, rampes de 10 s, plafonds non
-  relevés) et qu'aucun voyage n'est prévu pendant la brume d'une transition
-  au point de rendre l'arrivée brutale.
-- Toute rotation imposée (virage, roulis, tangage), y compris un monde qui
-  tourne d'un bloc autour du spectateur : bloquant au-delà de ~3 °/s.
+- Le voyage du spectateur est voulu : il passe uniquement par les champs
+  `travel`, `spiral` et `route` de `src/score.ts` et `travelOf()`. Vérifie
+  qu'il respecte `TRAVEL_LIMITS` (vitesse ≤ 0,8 m/s, rampes de 10 s ; voyage
+  droit ou hélice : accélération ≤ 0,12 m/s², virage apparent ≤ 3 °/s ;
+  parcours : 0,25 m/s² et 20 °/s ; contrôle au chargement intact). Les
+  plafonds des parcours ont déjà été relevés à la demande de l'utilisateur
+  (virages vifs) : signale tout relèvement supplémentaire comme bloquant, et
+  dis quand une trajectoire s'en approche. Le dégagement le long des voyages
+  dans la géode se vérifie par `npm run check:clearance`. Vérifie qu'aucun voyage n'est prévu
+  pendant la brume d'une transition au point de rendre l'arrivée brutale.
+- Parcours (`route`) : la direction du déplacement change dans les virages.
+  Relève la durée de chaque virage, son accélération et son virage apparent
+  au plus fort, l'enchaînement des virages (combien par minute), et les
+  moments où l'on se déplace surtout de côté ou à la verticale par rapport au
+  regard vers l'avant (défilement latéral, sensation de chute).
+- Hélice (`spiral`) : la trajectoire s'enroule, la vue ne tourne pas. Calcule
+  l'accélération du virage (v² · r · k², k = 2π · tours / longueur) et la
+  fréquence de l'oscillation latérale (tours par seconde) : la bande
+  0,1–0,5 Hz est la plus nauséeuse, à signaler.
+- Toute rotation imposée de la vue (lacet, roulis, tangage), y compris un
+  monde qui tourne d'un bloc autour du spectateur : bloquant au-delà de ~3 °/s.
 - Tout autre mouvement d'ensemble du monde, hors `travel` (translation ou zoom
   global codé dans un shader) : c'est un second voyage caché. Calcule la
   vitesse ; signale au-delà de quelques cm/s.
 - Accélérations brusques, changements instantanés de vitesse.
-- Trajectoire qui mène droit dans de la matière (la bulle la découpe alors
-  sous les yeux du spectateur) ou hors des limites d'un tableau borné
-  (la géode fait ~13 m).
+- Trajectoire qui mène dans de la matière (la bulle la découpe alors sous les
+  yeux du spectateur) ou hors des limites d'un tableau borné. Un effet qui
+  aligne ses couloirs sur le trajet le fait par `uTravelAnchor` et `uTravelFrame` : vérifie que la
+  trajectoire réelle, hélice comprise, y reste à plus de 1,3 m des parois.
 - Absence de repère stable (l'anneau au sol, qui voyage avec le spectateur).
 
 **Espace proche**
