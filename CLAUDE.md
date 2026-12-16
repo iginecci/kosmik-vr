@@ -5,8 +5,9 @@ streaming via SteamVR), façon « Ayahuasca – Kosmik Journey ». Pas de gamepl
 La bande-son est **composée par nous, en code** (Web Audio). L'image suit une
 **partition calée sur la musique** et réagit au son.
 
-Stack : WebXR + Three.js + TypeScript + GLSL, servi par Vite. Dépôt privé
-`iginecci/kosmik-vr`. Le casque est chez un ami : presque tout se développe et
+Stack : WebXR + Three.js + TypeScript + GLSL, servi par Vite. Dépôt **public**
+`iginecci/kosmik-vr` ; chaque push sur `main` déploie
+https://iginecci.github.io/kosmik-vr/ (GitHub Pages). Le casque est chez un ami : presque tout se développe et
 se vérifie sans casque.
 
 ## Contraintes, à respecter dans chaque changement
@@ -118,7 +119,8 @@ spectre, clics possibles). Seuils dans `LIMITS` (`src/music/measure.ts`).
   les fichiers avec les outils d'édition, pas avec PowerShell.
 - Messages de commit accentués : les écrire dans un fichier puis `git commit -F`.
 - GLSL ES : `half` est un mot réservé.
-- GitHub Pages ne se déploie pas tant que le dépôt est privé (voir le README).
+- GitHub Pages ne se déploie que si le dépôt est public (voir le README) : le
+  repasser en privé coupe le site.
 - Web Audio, Chrome : un `PannerNode` HRTF dont la direction change (source
   qui bouge ou tête qui tourne) crépite, environ 35 dB sous le signal, quelle
   que soit la méthode d'automatisation. D'où l'ambisonie sur haut-parleurs
