@@ -70,6 +70,8 @@ export interface Report {
   faintClicks: number[];
   notes: number;
   polyphony: { count: number; at: number };
+  /** Notes que le moteur n'a pas jouées, faute de voix libres (plafond MAX_VOICES). */
+  dropped: number;
   /** Lignes de verdict (✔, ⚠ à surveiller, ✖ à corriger). */
   verdicts: string[];
   spectrogram: Spectrogram;
@@ -111,10 +113,11 @@ export async function measureSection(id: string, layers?: ReadonlyMap<string, La
     renderMs,
     notes: timeline.notes.filter((n) => n.section === id).length,
     polyphony: polyphony(inWindow, from, to),
+    dropped: engine.dropped,
   });
 }
 
-type Context = Pick<Report, 'id' | 'title' | 'from' | 'end' | 'to' | 'muted' | 'renderMs' | 'notes' | 'polyphony'>;
+type Context = Pick<Report, 'id' | 'title' | 'from' | 'end' | 'to' | 'muted' | 'renderMs' | 'notes' | 'polyphony' | 'dropped'>;
 
 const dB = (x: number) => (x > 0 ? 20 * Math.log10(x) : -Infinity);
 const lufsOf = (power: number) => (power > 0 ? -0.691 + 10 * Math.log10(power) : -Infinity);
@@ -431,6 +434,7 @@ const fx = (x: number, digits = 1) => (Number.isFinite(x) ? x.toFixed(digits) : 
 
 function judge(r: Report): string[] {
   const out: string[] = [];
+  if (r.dropped) out.push(`✖ ${r.dropped} note(s) non jouée(s) : trop de voix à la fois — mesure incomplète`);
   if (r.peakPre > LIMITS.peakFail) {
     out.push(`✖ crête ${fx(r.peakPre)} dBFS : l'écrêteur a travaillé ${fx(r.clipSec, 2)} s — baisser les vélocités`);
   } else if (r.peakPre > LIMITS.peakWarn) {

@@ -410,6 +410,11 @@ export class MusicEngine {
   }
 
   private play(n: TimedNote, when: number, offset: number, fade: number) {
+    // Hors ligne, tout est programmé d'un coup et tick() ne tourne pas : on oublie
+    // ici les voix finies avant celle-ci, sinon le plafond compterait toutes les
+    // notes de la fenêtre. (En direct, tick() s'en charge, au temps présent : une
+    // voix qui sonne encore doit rester connue de flush().)
+    if (this.offline) this.active = this.active.filter((v) => v.end > when);
     if (this.active.length >= MAX_VOICES) {
       this.dropped++;
       return;
