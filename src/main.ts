@@ -213,7 +213,9 @@ async function main() {
     // ou intervalle entre images en VR.
     const syncBench = bench && !timer.available && !renderer.xr.isPresenting;
     const gpu = timer.poll();
-    if (autoEnabled && (renderer.xr.isPresenting || bench) && !syncBench) {
+    // En VR simulée, l'intervalle entre images est celui du moniteur, pas du casque :
+    // la qualité auto y descendrait au minimum sans raison.
+    if (autoEnabled && ((renderer.xr.isPresenting && !emulated) || bench) && !syncBench) {
       const measured = gpu.length ? Math.max(...gpu) : timer.available ? 0 : intervalMs;
       if (measured > 0) uniforms.uSteps.value = quality.update(measured, budgetMs, dt);
     }

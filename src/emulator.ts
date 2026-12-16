@@ -20,9 +20,12 @@ export async function maybeInstallEmulator(forced: boolean): Promise<boolean> {
 
   // Préréglage Quest 3 : stéréo réelle, champ de vision proche de celui du Frame.
   const device = new XRDevice(metaQuest3);
+  device.installRuntime({ forceInstall: true });
+  // installDevUI (et pas `new DevUI`) : c'est ce qui accroche l'interface de
+  // contrôle à la page pendant la session simulée.
+  device.installDevUI(DevUI);
+  // Après installDevUI, qui remet l'écart entre les yeux à zéro.
   device.ipd = 0.064;
   device.stereoEnabled = true; // affiche les deux yeux côte à côte, comme dans le casque
-  device.installRuntime({ forceInstall: true });
-  new DevUI(device);
   return true;
 }
