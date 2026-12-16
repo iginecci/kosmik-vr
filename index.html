@@ -8,13 +8,13 @@
       html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
       canvas { display: block; }
       .panel {
-        position: fixed; left: 12px; z-index: 10;
+        position: fixed; left: 12px; z-index: 1000; /* au-dessus du casque simulé */
         font: 13px/1.5 system-ui, sans-serif; color: #c9bce6;
         background: rgba(0, 0, 0, 0.55); padding: 8px 10px; border-radius: 6px;
       }
       #hint { top: 12px; }
       #hint a { color: #e6d9ff; margin-right: 6px; }
-      #hud { bottom: 12px; white-space: pre; font-family: ui-monospace, Consolas, monospace; pointer-events: none; }
+      #hud { top: 60px; left: auto; right: 12px; white-space: pre; font-family: ui-monospace, Consolas, monospace; pointer-events: none; }
       #hud:empty { display: none; }
     </style>
   </head>

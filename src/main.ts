@@ -157,12 +157,19 @@ async function main() {
     renderer.setScissorTest(false);
   }
 
+  let frames = 0;
+  let fps = 0;
+
   function updateHud(now: number, budgetMs: number) {
-    if (now - lastHud < 250) return;
+    frames++;
+    if (now - lastHud < 500) return;
+    fps = (frames * 1000) / (now - lastHud);
+    frames = 0;
     lastHud = now;
     const s = timer.samples;
     const lines = [
       `mode : ${renderer.xr.isPresenting ? (emulated ? 'VR simulée' : 'VR') : view}${bench ? ' · bench' : ''}`,
+      `images/s : ${fps.toFixed(0)}${renderer.xr.isPresenting && !emulated ? '' : ' (plafonné par l’écran)'}`,
     ];
     if (bench) {
       const eye = Math.round(FRAME_EYE_PX * xrScale);
