@@ -6,6 +6,13 @@ uniform int uSteps;      // budget d'itérations de raymarching (qualité automa
 uniform vec3 uCenter;    // position de la tête au démarrage : le point d'appui fixe
 uniform float uPresence; // 0 = tableau dissous dans la brume, 1 = net
 
+// Réaction à la musique (src/reactive.ts) : entre 0 et 1, lissés, à variation
+// plafonnée. À utiliser pour faire respirer les formes et la lumière, jamais
+// pour moduler fortement la luminosité de toute l'image.
+uniform float uBass;     // graves
+uniform float uEnergy;   // intensité d'ensemble
+uniform float uShimmer;  // cloches et aigus
+
 varying vec3 vRayOrigin;
 varying vec3 vRayDir;
 

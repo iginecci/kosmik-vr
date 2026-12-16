@@ -70,6 +70,11 @@ chiffres de performance viennent du Chrome de l'utilisateur.
   `vec4 effect(vec3 ro, vec3 rd)` (couleur, distance). `common.glsl` fournit les
   uniformes, le fond et la brume ; `main.glsl` applique la brume et la sortie.
   Enregistrer l'effet dans `src/effects/index.ts`.
+- `src/reactive.ts` : pont son → image. Trois signaux 0–1 (`uBass`, `uEnergy`,
+  `uShimmer`), calculés d'avance à partir des notes (pas d'analyse du son),
+  lissés, à vitesse de variation plafonnée (`CAPS`). Dans un effet, ils font
+  respirer les formes et la lumière ; ils ne modulent jamais fortement la
+  luminosité de toute l'image. Ne pas contourner `CAPS`.
 - `src/main.ts` : scène, modes d'aperçu, boucle.
 - `src/music/` : le moteur musical, qui tourne aussi hors ligne
   (`BaseAudioContext`).

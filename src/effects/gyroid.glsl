@@ -29,7 +29,8 @@ float map(vec3 p, out float detail) {
   detail = gyr(q * 4.2 + vec3(-1.3 * t, t, 0.8 * t) + 0.8 * g1);
   float g2 = gyr(q.yzx * 2.9 + vec3(0.6 * t, 0.9 * t, -t));
 
-  float d = (abs(g1) - 0.1) / 1.4;   // paroi mince qui suit la surface du gyroïde
+  // Paroi mince qui suit la surface du gyroïde ; elle s'épaissit avec les graves.
+  float d = (abs(g1) - (0.1 + 0.035 * uBass)) / 1.4;
   d = max(d, (0.15 - g2) / 2.9);     // ajourée par un second gyroïde : rubans entrelacés
   d -= 0.025 * detail;               // relief organique
   d = max(d, CLEAR_RADIUS - length(p - uCenter));
@@ -85,12 +86,14 @@ vec4 effect(vec3 ro, vec3 rd) {
 
     vec3 base = palette(0.35 * detail + 0.08 * r + hue);
     col = base * (0.08 + 0.92 * diff * diff) * ao;
-    col += 0.6 * fres * palette(0.08 * r + hue + 0.5);
+    // Les cloches et les aigus ravivent les reflets en bord de forme.
+    col += 0.6 * (1.0 + 1.2 * uShimmer) * fres * palette(0.08 * r + hue + 0.5);
     col = mix(bg, col, exp(-0.11 * t));
   } else {
     t = far;
   }
 
-  col += 0.25 * glow * palette(hue + 0.25);
+  // Le halo suit l'intensité d'ensemble de la musique.
+  col += 0.25 * (0.6 + 0.8 * uEnergy) * glow * palette(hue + 0.25);
   return vec4(col, t);
 }

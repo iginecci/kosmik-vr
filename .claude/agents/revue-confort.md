@@ -21,8 +21,12 @@ contexte).
   qu'environ 3 fois par seconde. Calcule les fréquences à partir des
   coefficients du code (ex. `sin(uTime * 20.0)` = 3,2 Hz).
 - Alternances de couleurs saturées opposées, surtout rouge.
-- Réaction au son : un uniforme piloté par la musique (basses, énergie) qui
-  module la luminosité sans lissage ni vitesse de variation plafonnée.
+- Réaction au son : `uBass`, `uEnergy` et `uShimmer` (`src/reactive.ts`) sont
+  lissés et plafonnés en vitesse (`CAPS`, par seconde). Vérifie que ces plafonds
+  n'ont pas été relevés, qu'aucun effet ne les amplifie au point de moduler la
+  luminosité d'ensemble de plus de ~20 %, et qu'aucun autre uniforme piloté par
+  la musique n'arrive sans lissage ni plafond. `uShimmer` (le plus rapide) ne
+  doit toucher que des détails locaux, jamais toute l'image.
 - Motifs très contrastés à haute fréquence spatiale qui défilent (rayures).
 
 **Mouvement**

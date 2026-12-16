@@ -111,6 +111,8 @@ npm run build   # vérification des types + build dans dist/
   fournissent le fond, la brume et la sortie communs.
 - `src/shaders/stereoRay.vert.glsl` : reconstruit origine et direction des rayons
   à partir des matrices de projection et de vue **de chaque œil** (vraie stéréo).
+- `src/reactive.ts` : pont son → image. Les graves, l'intensité et les aigus de
+  la musique font respirer les formes, le halo et les reflets.
 - `src/main.ts` : scène, modes d'aperçu, boucle de rendu.
 - `src/music/` : le moteur musical. Instruments en synthèse pure, ordonnanceur
   calé sur l'horloge, réverbération et écho, spatialisation (ambisonie d'ordre 1

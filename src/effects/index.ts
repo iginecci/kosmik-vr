@@ -25,6 +25,10 @@ export type EffectId = keyof typeof EFFECTS;
 export interface SharedUniforms {
   uSteps: { value: number };
   uCenter: { value: THREE.Vector3 };
+  /** Réaction à la musique (src/reactive.ts), entre 0 et 1. */
+  uBass: { value: number };
+  uEnergy: { value: number };
+  uShimmer: { value: number };
 }
 
 export interface EffectInstance {
@@ -53,8 +57,7 @@ export function createEffect(
   const uniforms: Record<string, { value: unknown }> = {
     uTime: { value: 0 },
     uPresence: { value: 0 },
-    uSteps: shared.uSteps,
-    uCenter: shared.uCenter,
+    ...shared,
   };
   for (const [name, value] of Object.entries(def.params)) uniforms[uniformName(name)] = { value };
   for (const [name, value] of Object.entries(rest)) {

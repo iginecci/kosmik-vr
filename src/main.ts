@@ -7,6 +7,7 @@ import { maybeInstallEmulator } from './emulator';
 import { MusicEngine } from './music/engine';
 import { mountStudio } from './music/studio';
 import { AutoQuality, GpuTimer } from './perf';
+import { Reactive } from './reactive';
 import { presenceOf, sectionAt, sections, totalDuration } from './score';
 
 // --- Réglages par l'URL ---------------------------------------------------------
@@ -115,7 +116,11 @@ async function main() {
   const shared: SharedUniforms = {
     uSteps: { value: maxSteps },
     uCenter: { value: new THREE.Vector3(0, 1.6, 0) },
+    uBass: { value: 0 },
+    uEnergy: { value: 0 },
+    uShimmer: { value: 0 },
   };
+  const reactive = new Reactive();
   const tableaux = sections.map((section) => {
     const fx = createEffect(section.effect, section.params, shared);
     scene.add(fx.mesh);
@@ -205,6 +210,10 @@ async function main() {
     }
     lines.push(`itérations : ${shared.uSteps.value} / ${maxSteps}`);
     lines.push(engine.running ? `son : ${engine.voices} voix` : 'son : cliquer pour démarrer');
+    const pct = (v: number) => `${Math.round(v * 100)} %`;
+    lines.push(
+      `réaction : graves ${pct(shared.uBass.value)} · énergie ${pct(shared.uEnergy.value)} · éclat ${pct(shared.uShimmer.value)}`,
+    );
     if (!timer.available && !bench) {
       lines.push('chrono GPU indisponible ici (le mode bench mesure quand même)');
     } else if (s.length) {
@@ -266,6 +275,10 @@ async function main() {
     if (bench && !dragging) camera.rotation.y += dt * 0.31;
 
     for (const { section, fx } of tableaux) fx.update(t, presenceOf(section, t));
+    const signals = reactive.sample(t, dt);
+    shared.uBass.value = signals.bass;
+    shared.uEnergy.value = signals.energy;
+    shared.uShimmer.value = signals.shimmer;
     engine.tick();
     panel?.update(t);
 
