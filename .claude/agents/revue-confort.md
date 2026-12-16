@@ -30,16 +30,26 @@ contexte).
 - Motifs très contrastés à haute fréquence spatiale qui défilent (rayures).
 
 **Mouvement**
-- Tout ce qui déplace ou fait tourner le monde entier autour du spectateur de
-  façon cohérente (translation, rotation, zoom global) : c'est un déplacement
-  forcé déguisé. Calcule la vitesse en m/s ou en °/s. Une dérive lente
-  (quelques cm/s) est acceptable ; signale au-delà de ~0,3 m/s ou ~10 °/s.
+- Le voyage du spectateur est voulu : il passe uniquement par le champ
+  `travel` de `src/score.ts` et `travelOf()`. Vérifie qu'il respecte
+  `TRAVEL_LIMITS` (vitesse constante ≤ 0,8 m/s, rampes de 10 s, plafonds non
+  relevés) et qu'aucun voyage n'est prévu pendant la brume d'une transition
+  au point de rendre l'arrivée brutale.
+- Toute rotation imposée (virage, roulis, tangage), y compris un monde qui
+  tourne d'un bloc autour du spectateur : bloquant au-delà de ~3 °/s.
+- Tout autre mouvement d'ensemble du monde, hors `travel` (translation ou zoom
+  global codé dans un shader) : c'est un second voyage caché. Calcule la
+  vitesse ; signale au-delà de quelques cm/s.
 - Accélérations brusques, changements instantanés de vitesse.
-- Absence de repère stable (l'anneau au sol, `uCenter` fixe).
+- Trajectoire qui mène droit dans de la matière (la bulle la découpe alors
+  sous les yeux du spectateur) ou hors des limites d'un tableau borné
+  (la géode fait ~13 m).
+- Absence de repère stable (l'anneau au sol, qui voyage avec le spectateur).
 
 **Espace proche**
-- Géométrie qui entre dans la bulle de 1,3 m autour de `uCenter`, ou bulle
-  réduite ou supprimée.
+- Géométrie qui entre dans la bulle de 1,3 m autour du spectateur
+  (`viewer()`), ou bulle réduite, supprimée, ou centrée sur `uCenter`, qui ne
+  voyage pas.
 - Détails très proches (< 0,5 m) qui forcent les yeux à converger.
 
 **Stéréo**

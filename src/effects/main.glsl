@@ -3,7 +3,8 @@
 
 void main() {
   vec3 rd = normalize(vRayDir);
-  vec4 e = effect(vRayOrigin, rd);
+  // Voyage : l'œil avance dans le monde du tableau (le casque, lui, reste libre).
+  vec4 e = effect(vRayOrigin + uTravel, rd);
 
   // Brume de transition : dépend de la distance, donc cohérente en stéréo.
   vec3 col = mix(background(rd), e.rgb, exp(-e.a * mistDensity()));

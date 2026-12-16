@@ -82,7 +82,7 @@ float sponge(vec3 q, out vec3 trap) {
 float map(vec3 p, out vec3 trap) {
   vec3 rel = p - uCenter;
   float d = sponge(ORIENT * rel / SIZE, trap) * SIZE;
-  return max(d, CLEAR_RADIUS - length(rel));
+  return max(d, CLEAR_RADIUS - length(p - viewer()));
 }
 
 float mapOnly(vec3 p) {

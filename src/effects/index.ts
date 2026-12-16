@@ -42,8 +42,8 @@ export interface SharedUniforms {
 
 export interface EffectInstance {
   mesh: THREE.Mesh;
-  /** t : temps de partition ; presence : 0 (dans la brume) à 1 (net). */
-  update(t: number, presence: number): void;
+  /** t : temps de partition ; presence : 0 (dans la brume) à 1 (net) ; travel : chemin parcouru, en m. */
+  update(t: number, presence: number, travel: readonly [number, number, number]): void;
 }
 
 // Un triangle qui couvre l'écran de chaque œil.
@@ -66,6 +66,7 @@ export function createEffect(
   const uniforms: Record<string, { value: unknown }> = {
     uTime: { value: 0 },
     uPresence: { value: 0 },
+    uTravel: { value: new THREE.Vector3() },
     ...shared,
   };
   for (const [name, value] of Object.entries(def.params)) uniforms[uniformName(name)] = { value };
@@ -90,7 +91,8 @@ export function createEffect(
 
   return {
     mesh,
-    update(t, presence) {
+    update(t, presence, travel) {
+      (uniforms.uTravel.value as THREE.Vector3).set(...travel);
       // Un tableau entièrement dans la brume n'est pas rendu du tout.
       mesh.visible = presence > 0.001;
       uniforms.uTime.value = t * speed;

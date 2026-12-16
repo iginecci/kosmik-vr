@@ -8,7 +8,7 @@ import { MusicEngine } from './music/engine';
 import { mountStudio } from './music/studio';
 import { AutoQuality, GpuTimer } from './perf';
 import { Reactive } from './reactive';
-import { presenceOf, sectionAt, sections, totalDuration } from './score';
+import { presenceOf, sectionAt, sections, totalDuration, travelOf } from './score';
 
 // --- Réglages par l'URL ---------------------------------------------------------
 //   t       instant de départ dans la partition, en secondes
@@ -20,6 +20,7 @@ import { presenceOf, sectionAt, sections, totalDuration } from './score';
 //   auto=0  désactive la qualité automatique
 //   studio  panneau d'écoute et de mesure de la musique ; studio&image=0 : sans image
 //   measure (avec studio) mesure un tableau dès le chargement : measure=trame, measure=all
+//   still   mode confort : pas de voyage, le spectateur reste immobile dans chaque tableau
 // Clavier (hors VR) : Espace = pause, ←/→ = ±5 s, Début = retour à 0.
 const query = new URLSearchParams(location.search);
 function param(name: string, fallback: number, min: number, max: number): number {
@@ -39,6 +40,8 @@ const view: 'mono' | 'sbs' | 'cross' | 'anaglyph' = bench
 const autoEnabled = query.get('auto') !== '0';
 const studio = query.has('studio');
 const imageOff = studio && query.get('image') === '0';
+const still = query.has('still');
+const NO_TRAVEL = [0, 0, 0] as const;
 
 // Steam Frame : 2160 × 2160 par œil.
 const FRAME_EYE_PX = 2160;
@@ -200,7 +203,7 @@ async function main() {
     const s = timer.samples;
     const state = t >= totalDuration ? 'fin' : `« ${sectionAt(t).id} »`;
     const lines = [
-      `mode : ${renderer.xr.isPresenting ? (emulated ? 'VR simulée' : 'VR') : view}${bench ? ' · bench' : ''}`,
+      `mode : ${renderer.xr.isPresenting ? (emulated ? 'VR simulée' : 'VR') : view}${bench ? ' · bench' : ''}${still ? ' · immobile' : ''}`,
       `temps : ${mmss(t)} / ${mmss(totalDuration)} · ${state}${clock.playing ? '' : ' · PAUSE'}`,
       `images/s : ${fps.toFixed(0)}${renderer.xr.isPresenting && !emulated ? '' : ' (plafonné par l’écran)'}`,
     ];
@@ -274,7 +277,9 @@ async function main() {
     // Banc d'essai : tour complet en ~20 s pour mesurer le pire cas, sauf si on tient la vue.
     if (bench && !dragging) camera.rotation.y += dt * 0.31;
 
-    for (const { section, fx } of tableaux) fx.update(t, presenceOf(section, t));
+    for (const { section, fx } of tableaux) {
+      fx.update(t, presenceOf(section, t), still ? NO_TRAVEL : travelOf(section, t));
+    }
     const signals = reactive.sample(t, dt);
     shared.uBass.value = signals.bass;
     shared.uEnergy.value = signals.energy;

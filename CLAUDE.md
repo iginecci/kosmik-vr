@@ -18,8 +18,14 @@ se vérifie sans casque.
 2. **90 images/s, deux yeux.** Budget 11,1 ms. Leviers : `?scale`, itérations
    (`uSteps`, qualité automatique dans `src/perf.ts`), brume qui raccourcit la
    distance de marche. Un seul effet raymarché rendu à la fois.
-3. **Confort.** Aucun déplacement forcé du spectateur. Bulle vide d'au moins
-   1,3 m autour de la tête (`uCenter`). Pas de clignotement : aucune variation
+3. **Confort.** Le spectateur **voyage** dans chaque tableau (choix de
+   l'utilisateur) et reste libre de bouger la tête : champ `travel` de
+   `src/score.ts`, appliqué aux rayons par `uTravel`. Le voyage suit
+   `TRAVEL_LIMITS` : vitesse constante ≤ 0,8 m/s, mise en route et arrêt en
+   10 s, jamais de rotation imposée (pas de virage, pas de roulis), l'anneau au
+   sol voyage avec lui comme repère. `?still` le supprime (mode confort). Bulle
+   vide d'au moins 1,3 m autour du spectateur (`viewer()` dans
+   `common.glsl`, pas `uCenter`). Pas de clignotement : aucune variation
    rapide de la luminosité globale, y compris via la réaction au son.
    Transitions lentes, par la brume (`uPresence`).
 4. **Son.** Moitié de l'immersion. Spatialisé (HRTF), sans clic ni saturation.
@@ -48,6 +54,7 @@ préfixer avec
 |---|---|
 | `?t=75` | Démarrer la partition à 75 s (se combine avec tout le reste) |
 | `?view=sbs` / `cross` / `anaglyph` | Contrôler la stéréo |
+| `?still` | Sans voyage : le spectateur reste immobile dans chaque tableau |
 | `?emulate` | Casque simulé (IWER) : vrai chemin WebXR |
 | `?bench` | Rendu à la résolution du Steam Frame + temps GPU |
 | `?studio` | Studio musical : transport, boucle, muet/solo, vumètre, carte des sources, rendu mesuré |

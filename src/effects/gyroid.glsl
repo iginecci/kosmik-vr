@@ -36,7 +36,7 @@ float map(vec3 p, out float detail) {
   float d = (abs(g1) - (0.1 + 0.035 * uBass)) / 1.4;
   d = max(d, (0.15 - g2) / 2.9);     // ajourée par un second gyroïde : rubans entrelacés
   d -= 0.025 * detail;               // relief organique
-  d = max(d, CLEAR_RADIUS - length(p - uCenter));
+  d = max(d, CLEAR_RADIUS - length(p - viewer()));
 
   return d * 0.55; // le champ n'est pas une vraie distance : on avance prudemment
 }

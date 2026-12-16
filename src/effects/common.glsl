@@ -3,8 +3,16 @@
 
 uniform float uTime;     // temps de la partition, en secondes (× vitesse du tableau)
 uniform int uSteps;      // budget d'itérations de raymarching (qualité automatique)
-uniform vec3 uCenter;    // position de la tête au démarrage : le point d'appui fixe
+uniform vec3 uCenter;    // origine du tableau : la tête au démarrage
+uniform vec3 uTravel;    // chemin parcouru dans ce tableau depuis son début (src/score.ts)
 uniform float uPresence; // 0 = tableau dissous dans la brume, 1 = net
+
+// Le spectateur voyage : main.glsl décale déjà les rayons de uTravel, donc un
+// effet décrit son monde immobile autour de uCenter. Seule la bulle vide doit
+// suivre le spectateur : centrer CLEAR_RADIUS sur viewer(), pas sur uCenter.
+vec3 viewer() {
+  return uCenter + uTravel;
+}
 
 // Réaction à la musique (src/reactive.ts) : entre 0 et 1, lissés, à variation
 // plafonnée. À utiliser pour faire respirer les formes et la lumière, jamais
