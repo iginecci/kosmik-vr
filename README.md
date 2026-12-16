@@ -1,0 +1,97 @@
+# Kosmik — démo VR contemplative
+
+Expérience WebXR purement visuelle : un treillis organique raymarché, replié en
+mandala autour du spectateur, avec une nappe sonore spatialisée. Pas de
+gameplay, aucun déplacement forcé.
+
+Stack : Three.js + TypeScript + shaders GLSL, servie par Vite. Testée pour le
+Steam Frame en streaming PC VR (SteamVR), fonctionne avec tout casque OpenXR.
+
+## Voir la démo dans le casque (chez l'ami)
+
+Le dépôt est privé : GitHub Pages ne se déploie pas tant qu'il ne passe pas en
+public. Deux options :
+
+- **Le rendre public la veille** (`gh repo edit --visibility public
+  --accept-visibility-change-consequences`), puis activer Pages
+  (Settings → Pages → Source : GitHub Actions). Le site est alors à
+  `https://iginecci.github.io/kosmik-vr/`.
+- **Le garder privé** : sur le PC de l'ami, installer Node.js LTS et Git, se
+  connecter (`gh auth login`), cloner, puis `npm install` et `npm run dev`, et
+  ouvrir http://localhost:5173.
+
+Avec le site publié, rien à installer :
+
+1. Lancer **SteamVR** avec le casque connecté (streaming PC VR).
+2. Vérifier que SteamVR est le **runtime OpenXR actif** :
+   SteamVR → Paramètres → OpenXR → « Définir SteamVR comme runtime OpenXR ».
+3. Ouvrir l'URL GitHub Pages du dépôt dans **Chrome** (ou Edge) sur le PC.
+4. Cliquer sur **ENTER VR** en bas de la page.
+
+Si le bouton affiche « VR NOT SUPPORTED » : SteamVR n'est pas lancé, ou n'est
+pas le runtime OpenXR actif (point 2).
+
+## Réglages par l'URL
+
+| Paramètre | Effet | Défaut |
+|---|---|---|
+| `scale` | Résolution de rendu en VR (0.3–1.5) | 0.8 |
+| `steps` | Itérations max de raymarching (16–160) | 64 |
+| `fold` | Secteurs du mandala (1–16) | 6 |
+| `speed` | Vitesse d'évolution (0–3) | 1 |
+| `auto=0` | Désactive la qualité automatique | activée |
+
+Exemple, si ça saccade : `…/?scale=0.6&steps=48`.
+
+La qualité automatique baisse les itérations dès qu'une image dépasse le budget
+(11,1 ms à 90 Hz). La résolution, elle, est fixée à l'entrée en VR : pour la
+changer, modifier `scale` puis recharger la page.
+
+## Aperçus sans casque
+
+| URL | Usage |
+|---|---|
+| `?` | Vue mono, glisser à la souris pour regarder autour |
+| `?view=sbs` | Deux yeux côte à côte (vision parallèle) |
+| `?view=cross` | Deux yeux inversés (vision en yeux croisés) |
+| `?view=anaglyph` | Lunettes rouge/cyan |
+| `?emulate` | Casque simulé (IWER) : vrai chemin WebXR, bouton ENTER VR actif |
+| `?bench` | Rendu à la résolution du Steam Frame (2 × 2160² × `scale`) avec chrono GPU, verdict 90 i/s |
+
+Le bench fait un tour complet en ~20 s et affiche le pire temps GPU. Il mesure
+le GPU de la machine qui l'exécute : relancer le bench sur le PC de l'ami pour
+un chiffre qui compte.
+
+## Développer
+
+Prérequis : Node.js LTS.
+
+```powershell
+npm install
+npm run dev
+```
+
+Puis ouvrir http://localhost:5173. La page se recharge à chaque sauvegarde.
+En développement, sans casque détecté, le casque simulé s'installe tout seul.
+
+```powershell
+npm run build   # vérification des types + build dans dist/
+```
+
+## Structure
+
+- `src/shaders/stereoRay.vert.glsl` : reconstruit origine et direction des rayons
+  à partir des matrices de projection et de vue **de chaque œil** (vraie stéréo).
+- `src/shaders/kosmik.frag.glsl` : l'effet (gyroïdes, repli en mandala, bulle
+  vide de 1,3 m autour de la tête).
+- `src/main.ts` : scène, modes d'aperçu, boucle de rendu.
+- `src/audio.ts` : nappe sonore spatialisée (HRTF), sources qui tournent lentement.
+- `src/perf.ts` : chrono GPU et qualité automatique.
+- `src/emulator.ts` : casque simulé.
+
+## Confort
+
+- Le monde évolue autour d'un point fixe : l'effet est centré une fois sur la
+  tête à l'entrée en VR, puis ne bouge plus. Un anneau au sol sert de repère.
+- Pas de clignotement : les couleurs tournent sur ~50 s, le motif dérive à
+  quelques centimètres par seconde.
