@@ -1,0 +1,87 @@
+// Registre des effets. Un effet = un fichier GLSL qui définit
+//   vec4 effect(vec3 ro, vec3 rd)
+// encadré par common.glsl (uniformes, fond, brume) et main.glsl (sortie).
+// Tous partagent le même shader de sommets, qui fournit les rayons de chaque œil.
+
+import * as THREE from 'three';
+import vertexShader from '../shaders/stereoRay.vert.glsl?raw';
+import header from './common.glsl?raw';
+import footer from './main.glsl?raw';
+import gyroid from './gyroid.glsl?raw';
+
+interface EffectDef {
+  body: string;
+  /** Paramètres réglables depuis la partition, avec leur valeur par défaut. `fold` → uniforme `uFold`. */
+  params: Record<string, number>;
+}
+
+export const EFFECTS = {
+  gyroid: { body: gyroid, params: { fold: 6, hue: 0 } },
+} satisfies Record<string, EffectDef>;
+
+export type EffectId = keyof typeof EFFECTS;
+
+/** Uniformes partagés par tous les tableaux (même objet, donc mis à jour une seule fois). */
+export interface SharedUniforms {
+  uSteps: { value: number };
+  uCenter: { value: THREE.Vector3 };
+}
+
+export interface EffectInstance {
+  mesh: THREE.Mesh;
+  /** t : temps de partition ; presence : 0 (dans la brume) à 1 (net). */
+  update(t: number, presence: number): void;
+}
+
+// Un triangle qui couvre l'écran de chaque œil.
+const fullscreen = new THREE.BufferGeometry();
+fullscreen.setAttribute(
+  'position',
+  new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3),
+);
+
+const uniformName = (param: string) => `u${param[0].toUpperCase()}${param.slice(1)}`;
+
+export function createEffect(
+  id: EffectId,
+  params: Record<string, number> = {},
+  shared: SharedUniforms,
+): EffectInstance {
+  const def: EffectDef = EFFECTS[id];
+  const { speed = 1, ...rest } = params;
+
+  const uniforms: Record<string, { value: unknown }> = {
+    uTime: { value: 0 },
+    uPresence: { value: 0 },
+    uSteps: shared.uSteps,
+    uCenter: shared.uCenter,
+  };
+  for (const [name, value] of Object.entries(def.params)) uniforms[uniformName(name)] = { value };
+  for (const [name, value] of Object.entries(rest)) {
+    if (!(name in def.params)) throw new Error(`Effet « ${id} » : paramètre inconnu « ${name} »`);
+    uniforms[uniformName(name)].value = value;
+  }
+
+  const mesh = new THREE.Mesh(
+    fullscreen,
+    new THREE.ShaderMaterial({
+      vertexShader,
+      fragmentShader: `${header}\n${def.body}\n${footer}`,
+      uniforms,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1;
+
+  return {
+    mesh,
+    update(t, presence) {
+      // Un tableau entièrement dans la brume n'est pas rendu du tout.
+      mesh.visible = presence > 0.001;
+      uniforms.uTime.value = t * speed;
+      uniforms.uPresence.value = presence;
+    },
+  };
+}

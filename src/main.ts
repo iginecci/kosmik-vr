@@ -1,30 +1,30 @@
 import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { AnaglyphEffect } from 'three/addons/effects/AnaglyphEffect.js';
-import vertexShader from './shaders/stereoRay.vert.glsl?raw';
-import fragmentShader from './shaders/kosmik.frag.glsl?raw';
 import { createSoundscape } from './audio';
+import { Clock } from './clock';
+import { createEffect, type SharedUniforms } from './effects';
 import { maybeInstallEmulator } from './emulator';
 import { AutoQuality, GpuTimer } from './perf';
+import { presenceOf, sectionAt, sections, totalDuration } from './score';
 
 // --- Réglages par l'URL ---------------------------------------------------------
+//   t       instant de départ dans la partition, en secondes
 //   scale   résolution de rendu en VR (et en mode bench)        0.3–1.5, défaut 0.8
 //   steps   itérations max de raymarching                       16–160,  défaut 64
-//   fold    secteurs du mandala                                 1–16,    défaut 6
-//   speed   vitesse d'évolution                                 0–3,     défaut 1
 //   view    mono | sbs | cross | anaglyph   (aperçu bureau)
 //   bench   rendu à la résolution du Steam Frame + chrono GPU
 //   emulate casque simulé (IWER), même en production
 //   auto=0  désactive la qualité automatique
+// Clavier (hors VR) : Espace = pause, ←/→ = ±5 s, Début = retour à 0.
 const query = new URLSearchParams(location.search);
 function param(name: string, fallback: number, min: number, max: number): number {
   const v = parseFloat(query.get(name) ?? '');
   return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
 }
+const startAt = param('t', 0, 0, totalDuration);
 const xrScale = param('scale', 0.8, 0.3, 1.5);
 const maxSteps = Math.round(param('steps', 64, 16, 160));
-const fold = Math.round(param('fold', 6, 1, 16));
-const speed = param('speed', 1, 0, 3);
 const bench = query.has('bench');
 const viewParam = query.get('view');
 const view: 'mono' | 'sbs' | 'cross' | 'anaglyph' = bench
@@ -36,6 +36,8 @@ const autoEnabled = query.get('auto') !== '0';
 
 // Steam Frame : 2160 × 2160 par œil.
 const FRAME_EYE_PX = 2160;
+
+const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 async function main() {
   const emulated = await maybeInstallEmulator(query.has('emulate'));
@@ -83,25 +85,16 @@ async function main() {
   resize();
   addEventListener('resize', resize);
 
-  // --- Effet raymarché : un triangle qui couvre l'écran de chaque œil --------------
-  const uniforms = {
-    uTime: { value: 0 },
+  // --- Tableaux : un effet par section de la partition ---------------------------------
+  const shared: SharedUniforms = {
     uSteps: { value: maxSteps },
-    uFold: { value: fold },
     uCenter: { value: new THREE.Vector3(0, 1.6, 0) },
   };
-  const fullscreen = new THREE.BufferGeometry();
-  fullscreen.setAttribute(
-    'position',
-    new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3),
-  );
-  const effect = new THREE.Mesh(
-    fullscreen,
-    new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, depthTest: false, depthWrite: false }),
-  );
-  effect.frustumCulled = false;
-  effect.renderOrder = -1;
-  scene.add(effect);
+  const tableaux = sections.map((section) => {
+    const fx = createEffect(section.effect, section.params, shared);
+    scene.add(fx.mesh);
+    return { section, fx };
+  });
 
   // --- Point d'appui stable : un anneau discret au sol, immobile -------------------
   const anchor = new THREE.Mesh(
@@ -112,19 +105,27 @@ async function main() {
   anchor.position.y = 0.01;
   scene.add(anchor);
 
-  // --- Son ------------------------------------------------------------------------
-  // À l'entrée en VR, l'effet est centré une fois sur la tête (assis ou debout),
-  // puis ne bouge plus : c'est le spectateur qui reste le repère fixe.
-  let centerPending = false;
+  // Tous les shaders sont compilés maintenant, pas au premier fondu : une
+  // compilation en pleine transition ferait sauter des images dans le casque.
+  await renderer.compileAsync(scene, camera);
+
+  // --- Horloge et son -----------------------------------------------------------------
+  const clock = new Clock(THREE.AudioContext.getContext() as AudioContext, startAt);
   const sound = createSoundscape(camera, scene);
   addEventListener('pointerdown', () => sound.start(), { capture: true });
+
+  // À l'entrée en VR, la pièce repart du début et l'effet est centré une fois sur
+  // la tête (assis ou debout), puis ne bouge plus : le spectateur reste le repère fixe.
+  let centerPending = false;
   renderer.xr.addEventListener('sessionstart', () => {
     sound.start();
+    clock.seek(startAt);
+    clock.play();
     centerPending = true;
   });
   renderer.xr.addEventListener('sessionend', resize);
 
-  // --- Vue bureau : glisser pour tourner la tête ------------------------------------
+  // --- Vue bureau : souris pour la tête, clavier pour le temps ----------------------
   let dragging = false;
   addEventListener('pointerup', () => (dragging = false));
   addEventListener('pointermove', (e) => {
@@ -133,13 +134,24 @@ async function main() {
     camera.rotation.y -= e.movementX * 0.003;
     camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - e.movementY * 0.003, -1.5, 1.5);
   });
+  addEventListener('keydown', (e) => {
+    if (renderer.xr.isPresenting && !emulated) return;
+    if (e.code === 'Space') clock.playing ? clock.pause() : clock.play();
+    else if (e.code === 'ArrowRight') clock.seek(clock.time + 5);
+    else if (e.code === 'ArrowLeft') clock.seek(clock.time - 5);
+    else if (e.code === 'Home') clock.seek(0);
+    else return;
+    e.preventDefault();
+  });
 
   // --- Performance ------------------------------------------------------------------
   const timer = new GpuTimer(renderer.getContext() as WebGL2RenderingContext);
   const quality = new AutoQuality(maxSteps);
   const hud = document.getElementById('hud')!;
   let lastHud = 0;
-  let lastTime = 0;
+  let lastFrame = 0;
+  let frames = 0;
+  let fps = 0;
 
   function renderStereo(swap: boolean) {
     const size = renderer.getSize(new THREE.Vector2());
@@ -157,25 +169,24 @@ async function main() {
     renderer.setScissorTest(false);
   }
 
-  let frames = 0;
-  let fps = 0;
-
-  function updateHud(now: number, budgetMs: number) {
+  function updateHud(now: number, t: number, budgetMs: number) {
     frames++;
     if (now - lastHud < 500) return;
     fps = (frames * 1000) / (now - lastHud);
     frames = 0;
     lastHud = now;
     const s = timer.samples;
+    const state = t >= totalDuration ? 'fin' : `« ${sectionAt(t).id} »`;
     const lines = [
       `mode : ${renderer.xr.isPresenting ? (emulated ? 'VR simulée' : 'VR') : view}${bench ? ' · bench' : ''}`,
+      `temps : ${mmss(t)} / ${mmss(totalDuration)} · ${state}${clock.playing ? '' : ' · PAUSE'}`,
       `images/s : ${fps.toFixed(0)}${renderer.xr.isPresenting && !emulated ? '' : ' (plafonné par l’écran)'}`,
     ];
     if (bench) {
       const eye = Math.round(FRAME_EYE_PX * xrScale);
       lines.push(`rendu : 2 × ${eye}² px (scale ${xrScale})`);
     }
-    lines.push(`itérations : ${uniforms.uSteps.value} / ${maxSteps}`);
+    lines.push(`itérations : ${shared.uSteps.value} / ${maxSteps}`);
     if (!timer.available && !bench) {
       lines.push('chrono GPU indisponible ici (le mode bench mesure quand même)');
     } else if (s.length) {
@@ -196,18 +207,18 @@ async function main() {
   }
 
   // --- Boucle -------------------------------------------------------------------------
-  renderer.setAnimationLoop((timeMs: number, frame?: XRFrame) => {
-    const seconds = timeMs / 1000;
-    const dt = lastTime ? Math.min(0.1, seconds - lastTime) : 0;
-    const intervalMs = dt * 1000;
-    lastTime = seconds;
+  renderer.setAnimationLoop((frameMs: number, frame?: XRFrame) => {
+    // frameMs ne sert qu'aux mesures. Le temps de la pièce vient de l'horloge maîtresse.
+    const dt = lastFrame ? Math.min(0.1, (frameMs - lastFrame) / 1000) : 0;
+    lastFrame = frameMs;
+    const t = clock.tick();
 
     if (centerPending && frame) {
       const space = renderer.xr.getReferenceSpace();
       const pose = space && frame.getViewerPose(space);
       if (pose) {
         const p = pose.transform.position;
-        uniforms.uCenter.value.set(p.x, p.y, p.z);
+        shared.uCenter.value.set(p.x, p.y, p.z);
         centerPending = false;
       }
     }
@@ -223,15 +234,15 @@ async function main() {
     // En VR simulée, l'intervalle entre images est celui du moniteur, pas du casque :
     // la qualité auto y descendrait au minimum sans raison.
     if (autoEnabled && ((renderer.xr.isPresenting && !emulated) || bench) && !syncBench) {
-      const measured = gpu.length ? Math.max(...gpu) : timer.available ? 0 : intervalMs;
-      if (measured > 0) uniforms.uSteps.value = quality.update(measured, budgetMs, dt);
+      const measured = gpu.length ? Math.max(...gpu) : timer.available ? 0 : dt * 1000;
+      if (measured > 0) shared.uSteps.value = quality.update(measured, budgetMs, dt);
     }
 
     // Banc d'essai : tour complet en ~20 s pour mesurer le pire cas, sauf si on tient la vue.
     if (bench && !dragging) camera.rotation.y += dt * 0.31;
 
-    uniforms.uTime.value = seconds * speed;
-    sound.update(seconds);
+    for (const { section, fx } of tableaux) fx.update(t, presenceOf(section, t));
+    sound.update(t);
 
     if (syncBench) timer.beginSync();
     else timer.begin();
@@ -240,10 +251,10 @@ async function main() {
     else renderStereo(view === 'cross');
     if (syncBench) {
       const ms = timer.endSync();
-      if (autoEnabled) uniforms.uSteps.value = quality.update(ms, budgetMs, dt);
+      if (autoEnabled) shared.uSteps.value = quality.update(ms, budgetMs, dt);
     } else timer.end();
 
-    updateHud(timeMs, budgetMs);
+    updateHud(frameMs, t, budgetMs);
   });
 }
 

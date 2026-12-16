@@ -1,0 +1,89 @@
+# Kosmik — démo VR immersive
+
+Expérience contemplative de 5 à 10 minutes pour le Steam Frame (PC VR en
+streaming via SteamVR), façon « Ayahuasca – Kosmik Journey ». Pas de gameplay.
+La bande-son est **composée par nous, en code** (Web Audio). L'image suit une
+**partition calée sur la musique** et réagit au son.
+
+Stack : WebXR + Three.js + TypeScript + GLSL, servi par Vite. Dépôt privé
+`iginecci/kosmik-vr`. Le casque est chez un ami : presque tout se développe et
+se vérifie sans casque.
+
+## Contraintes, à respecter dans chaque changement
+
+1. **Vraie stéréo.** Tout effet part des rayons de chaque œil
+   (`src/shaders/stereoRay.vert.glsl`, à réutiliser tel quel). Rien de plaqué en
+   espace écran : pas de bruit, de tramage ni de masque en coordonnées d'écran.
+   L'éclairage est fixe dans le monde.
+2. **90 images/s, deux yeux.** Budget 11,1 ms. Leviers : `?scale`, itérations
+   (`uSteps`, qualité automatique dans `src/perf.ts`), brume qui raccourcit la
+   distance de marche. Un seul effet raymarché rendu à la fois.
+3. **Confort.** Aucun déplacement forcé du spectateur. Bulle vide d'au moins
+   1,3 m autour de la tête (`uCenter`). Pas de clignotement : aucune variation
+   rapide de la luminosité globale, y compris via la réaction au son.
+   Transitions lentes, par la brume (`uPresence`).
+4. **Son.** Moitié de l'immersion. Spatialisé (HRTF), sans clic ni saturation.
+
+## Claude n'entend pas
+
+Ne jamais affirmer qu'une musique « sonne bien ». Toute section musicale passe
+par le rendu mesuré (crête, volume moyen, spectre) et c'est l'utilisateur qui
+juge à l'écoute, au studio.
+
+## Commandes
+
+```powershell
+npm run dev        # http://localhost:5173, rechargement à chaud
+npm run build      # vérification des types + build
+npm run typecheck
+```
+
+Node, Git et gh sont installés mais absents du PATH des shells déjà ouverts :
+préfixer avec
+`$env:Path = "C:\Program Files\nodejs;C:\Program Files\Git\cmd;C:\Program Files\GitHub CLI;$env:Path"`.
+
+## Vérifier sans casque
+
+| URL | Sert à |
+|---|---|
+| `?t=75` | Démarrer la partition à 75 s (se combine avec tout le reste) |
+| `?view=sbs` / `cross` / `anaglyph` | Contrôler la stéréo |
+| `?emulate` | Casque simulé (IWER) : vrai chemin WebXR |
+| `?bench` | Rendu à la résolution du Steam Frame + temps GPU |
+
+Clavier (hors VR) : Espace = pause, ←/→ = ±5 s, Début = retour à 0.
+
+L'aperçu intégré à Claude **n'a pas de GPU** (rendu logiciel, ~7 images/s) :
+il sert à vérifier que ça s'affiche sans erreur, jamais la performance. Les
+chiffres de performance viennent du Chrome de l'utilisateur.
+
+## Architecture
+
+- `src/clock.ts` : horloge maîtresse, calée sur l'horloge audio. Tout ce qui
+  dépend du temps lit `clock.tick()`, jamais `performance.now()` ni le temps
+  de la boucle de rendu.
+- `src/score.ts` : la partition (sections, durées, effet, paramètres, brume).
+- `src/effects/` : un effet = un fichier GLSL qui définit
+  `vec4 effect(vec3 ro, vec3 rd)` (couleur, distance). `common.glsl` fournit les
+  uniformes, le fond et la brume ; `main.glsl` applique la brume et la sortie.
+  Enregistrer l'effet dans `src/effects/index.ts`.
+- `src/main.ts` : scène, modes d'aperçu, boucle.
+- `src/audio.ts` : nappe provisoire, à remplacer par le moteur musical.
+- `src/perf.ts`, `src/emulator.ts` : mesure GPU, qualité auto, casque simulé.
+
+## Pièges connus
+
+- IWER : utiliser `device.installDevUI(DevUI)` (pas `new DevUI`), et régler
+  `device.ipd` **après**, car l'interface le remet à zéro.
+- PowerShell 5.1 : `Set-Content` et `Get-Content -Raw` cassent l'UTF-8. Modifier
+  les fichiers avec les outils d'édition, pas avec PowerShell.
+- Messages de commit accentués : les écrire dans un fichier puis `git commit -F`.
+- GLSL ES : `half` est un mot réservé.
+- GitHub Pages ne se déploie pas tant que le dépôt est privé (voir le README).
+
+## Organisation
+
+Une session par étape ou par tableau. Plan en cours :
+`C:\Users\Laurent\.claude\plans\un-audit-de-cette-generic-cake-of-2e1d27c8-9bb4-48c4-98d5-3988875df545.md`.
+Agents de revue dans `.claude/agents/` : `revue-confort`, `revue-shader`, à
+lancer sur chaque nouvel effet ou transition.

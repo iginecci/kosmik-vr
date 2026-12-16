@@ -35,11 +35,14 @@ pas le runtime OpenXR actif (point 2).
 
 | Paramètre | Effet | Défaut |
 |---|---|---|
+| `t` | Instant de départ dans la partition, en secondes | 0 |
 | `scale` | Résolution de rendu en VR (0.3–1.5) | 0.8 |
 | `steps` | Itérations max de raymarching (16–160) | 64 |
-| `fold` | Secteurs du mandala (1–16) | 6 |
-| `speed` | Vitesse d'évolution (0–3) | 1 |
 | `auto=0` | Désactive la qualité automatique | activée |
+
+Hors VR, au clavier : Espace = pause, ←/→ = ±5 s, Début = retour à 0.
+Les paramètres propres à chaque tableau (secteurs du mandala, teinte, vitesse)
+se règlent dans la partition, `src/score.ts`.
 
 Exemple, si ça saccade : `…/?scale=0.6&steps=48`.
 
@@ -80,10 +83,14 @@ npm run build   # vérification des types + build dans dist/
 
 ## Structure
 
+- `src/clock.ts` : horloge maîtresse de la pièce, calée sur l'horloge audio.
+- `src/score.ts` : la partition, c'est-à-dire la suite des tableaux et leurs
+  transitions par la brume.
+- `src/effects/` : les effets. `gyroid.glsl` est le premier (gyroïdes, repli en
+  mandala, bulle vide de 1,3 m autour de la tête) ; `common.glsl` et `main.glsl`
+  fournissent le fond, la brume et la sortie communs.
 - `src/shaders/stereoRay.vert.glsl` : reconstruit origine et direction des rayons
   à partir des matrices de projection et de vue **de chaque œil** (vraie stéréo).
-- `src/shaders/kosmik.frag.glsl` : l'effet (gyroïdes, repli en mandala, bulle
-  vide de 1,3 m autour de la tête).
 - `src/main.ts` : scène, modes d'aperçu, boucle de rendu.
 - `src/audio.ts` : nappe sonore spatialisée (HRTF), sources qui tournent lentement.
 - `src/perf.ts` : chrono GPU et qualité automatique.

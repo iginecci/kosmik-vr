@@ -1,21 +1,11 @@
-// Premier effet : treillis organique (gyroïde déformé) replié en mandala autour
-// de l'axe vertical du spectateur. Tout est exprimé en mètres, en espace monde.
+// Treillis organique : gyroïde déformé, ajouré en rubans, replié en mandala
+// autour de l'axe vertical du spectateur.
 
-uniform float uTime;   // secondes, déjà multipliées par la vitesse
-uniform int uSteps;    // budget d'itérations de raymarching
-uniform float uFold;   // nombre de secteurs du mandala
-uniform vec3 uCenter;  // position de la tête au démarrage (point d'appui)
+uniform float uFold; // nombre de secteurs du mandala
+uniform float uHue;  // décalage de teinte du tableau
 
-varying vec3 vRayOrigin;
-varying vec3 vRayDir;
-
-const float PI = 3.14159265359;
 const float CLEAR_RADIUS = 1.3; // bulle vide autour de la tête : rien ne traverse le visage
 const float MAX_DIST = 24.0;
-
-vec3 palette(float t) {
-  return 0.5 + 0.5 * cos(6.28318 * (vec3(1.0, 0.9, 0.8) * t + vec3(0.02, 0.35, 0.62)));
-}
 
 float gyr(vec3 p) {
   return dot(sin(p), cos(p.zxy));
@@ -37,7 +27,6 @@ float map(vec3 p, out float detail) {
 
   float g1 = gyr(q * 1.4 + vec3(t, -0.7 * t, 0.5 * t));
   detail = gyr(q * 4.2 + vec3(-1.3 * t, t, 0.8 * t) + 0.8 * g1);
-
   float g2 = gyr(q.yzx * 2.9 + vec3(0.6 * t, 0.9 * t, -t));
 
   float d = (abs(g1) - 0.1) / 1.4;   // paroi mince qui suit la surface du gyroïde
@@ -63,10 +52,8 @@ vec3 calcNormal(vec3 p, float eps) {
   );
 }
 
-void main() {
-  vec3 ro = vRayOrigin;
-  vec3 rd = normalize(vRayDir);
-
+vec4 effect(vec3 ro, vec3 rd) {
+  float far = mistFar(MAX_DIST);
   float t = 0.0;
   float detail = 0.0;
   float glow = 0.0;
@@ -79,12 +66,12 @@ void main() {
     if (d < 0.0005 + 0.0015 * t) { hit = true; break; }
     glow += 0.02 / (1.0 + 40.0 * d * d);
     t += d;
-    if (t > MAX_DIST) break;
+    if (t > far) break;
   }
 
-  vec3 bg = mix(vec3(0.01, 0.0, 0.03), vec3(0.05, 0.01, 0.08), 0.5 + 0.5 * rd.y);
+  vec3 bg = background(rd);
   vec3 col = bg;
-  float hue = 0.02 * uTime; // cycle de couleur lent (~50 s), jamais de clignotement
+  float hue = 0.02 * uTime + uHue; // cycle de couleur lent (~50 s), jamais de clignotement
 
   if (hit) {
     vec3 p = ro + rd * t;
@@ -100,11 +87,10 @@ void main() {
     col = base * (0.08 + 0.92 * diff * diff) * ao;
     col += 0.6 * fres * palette(0.08 * r + hue + 0.5);
     col = mix(bg, col, exp(-0.11 * t));
+  } else {
+    t = far;
   }
 
   col += 0.25 * glow * palette(hue + 0.25);
-  col = col / (1.0 + col);
-
-  gl_FragColor = vec4(col, 1.0);
-  #include <colorspace_fragment>
+  return vec4(col, t);
 }

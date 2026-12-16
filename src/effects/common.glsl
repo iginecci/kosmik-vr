@@ -1,0 +1,34 @@
+// En-tête commun à tous les effets. Placé avant le code de l'effet.
+// Tout est en mètres, en espace monde.
+
+uniform float uTime;     // temps de la partition, en secondes (× vitesse du tableau)
+uniform int uSteps;      // budget d'itérations de raymarching (qualité automatique)
+uniform vec3 uCenter;    // position de la tête au démarrage : le point d'appui fixe
+uniform float uPresence; // 0 = tableau dissous dans la brume, 1 = net
+
+varying vec3 vRayOrigin;
+varying vec3 vRayDir;
+
+const float PI = 3.14159265359;
+
+vec3 palette(float t) {
+  return 0.5 + 0.5 * cos(6.28318 * (vec3(1.0, 0.9, 0.8) * t + vec3(0.02, 0.35, 0.62)));
+}
+
+// Fond commun : c'est lui qu'on voit quand un tableau est dans la brume, donc
+// il doit être le même pour tous les effets (transitions sans couture).
+vec3 background(vec3 rd) {
+  return mix(vec3(0.01, 0.0, 0.03), vec3(0.05, 0.01, 0.08), 0.5 + 0.5 * rd.y);
+}
+
+// Densité de la brume de transition : nulle quand le tableau est net.
+float mistDensity() {
+  float a = 1.0 - uPresence;
+  return 1.5 * a * a / (uPresence + 0.02);
+}
+
+// Distance au-delà de laquelle la brume a tout effacé : inutile de marcher plus
+// loin. Pendant une transition, le raymarching coûte donc moins cher.
+float mistFar(float maxDist) {
+  return min(maxDist, 8.0 / max(mistDensity(), 1e-4));
+}
